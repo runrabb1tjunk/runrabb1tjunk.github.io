@@ -24,10 +24,33 @@ permalink: /upload/
     background-image: url('/assets/background.webp') !important;
     background-repeat: repeat !important;
     border: 1px solid #ff4d4d;
-    border-radius: 8px 8px 0 0;
+    border-radius: 8px;
     padding: 15px;
     text-align: center;
     box-sizing: border-box;
+  }
+
+  .gallery-stage-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+
+  .mobile-toggle-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #fff;
+    cursor: pointer;
+    user-select: none;
+    background: rgba(0, 0, 0, 0.55);
+    padding: 4px 10px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 77, 77, 0.6);
   }
 
   #gallery-canvas {
@@ -40,68 +63,7 @@ permalink: /upload/
     border: 1px solid rgba(255, 77, 77, 0.45);
     border-radius: 4px;
     outline: none;
-  }
-
-  .gallery-console-box {
-    background: rgba(0, 0, 0, 0.85);
-    border: 1px solid #ff4d4d;
-    border-top: none;
-    border-radius: 0 0 8px 8px;
-    padding: 10px 12px;
-    font-family: monospace;
-    font-size: 12px;
-    box-sizing: border-box;
-  }
-
-  .gallery-console-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    color: #aaa;
-    margin-bottom: 6px;
-  }
-
-  #gallery-console-output {
-    height: 140px;
-    overflow-y: auto;
-    white-space: pre-wrap;
-    word-break: break-word;
-    color: #e4e4e7;
-    background: rgba(255, 255, 255, 0.04);
-    padding: 8px;
-    border-radius: 4px;
-    margin-bottom: 8px;
-    text-align: left;
-  }
-
-  .gallery-console-input-row {
-    display: flex;
-    gap: 6px;
-  }
-
-  #gallery-console-input {
-    flex-grow: 1;
-    min-width: 0;
-    background: rgba(0, 0, 0, 0.65);
-    border: 1px solid #ff4d4d;
-    color: #fff;
-    padding: 6px 8px;
-    border-radius: 4px;
-    font-family: monospace;
-    font-size: 12px;
-    box-sizing: border-box;
-  }
-
-  .gallery-console-btn {
-    background: #ff4d4d;
-    color: #fff;
-    border: none;
-    padding: 6px 10px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 12px;
-    font-weight: bold;
-    flex-shrink: 0;
+    touch-action: none;
   }
 
   .web3-gate-wrapper {
@@ -283,7 +245,6 @@ permalink: /upload/
     flex-wrap: wrap;
   }
 
-  /* Десктоп: растягиваем внешний workspace на всю ширину с едиными боковыми полями */
   @media (min-width: 769px) {
     .upload-workspace {
       width: 100vw;
@@ -323,24 +284,16 @@ permalink: /upload/
 <div class="upload-workspace">
   <div class="gallery-console-top-wrapper">
     <div class="gallery-stage-box">
-      <div id="gallery-status" style="font-size: 0.85em; color: #aaa; margin-bottom: 8px;">
-        Initializing gallery...
+      <div class="gallery-stage-header">
+        <div id="gallery-status" style="font-size: 0.85em; color: #aaa;">
+          Initializing gallery...
+        </div>
+        <label class="mobile-toggle-label">
+          <input type="checkbox" id="toggle-mobile-controls">
+          <span>Mobile controls</span>
+        </label>
       </div>
       <canvas id="gallery-canvas" tabindex="0"></canvas>
-    </div>
-
-    <div class="gallery-console-box">
-      <div class="gallery-console-header">
-        <span>CONSOLE (/assets/gallery)</span>
-        <button type="button" class="gallery-console-btn" id="btn-clear-console" style="background:#333; padding:3px 8px;">
-          Clear
-        </button>
-      </div>
-      <div id="gallery-console-output"></div>
-      <form class="gallery-console-input-row" id="gallery-console-form">
-        <input type="text" id="gallery-console-input" placeholder="Enter JS expression or command..." autocomplete="off" />
-        <button type="submit" class="gallery-console-btn">Run</button>
-      </form>
     </div>
   </div>
 
@@ -358,14 +311,12 @@ permalink: /upload/
       </div>
 
       <div id="upload-main-area" class="hidden">
-        <!-- Dropzone -->
         <div class="upload-dropzone" id="dropzone">
           <i class="bi bi-cloud-arrow-up" style="font-size:2rem; color:#ff4d4d;"></i>
           <p>Click or drag new images here (Batch Upload & Auto-Compress to &lt;300 KB)</p>
           <input type="file" id="file-input" multiple accept="image/*" class="hidden">
         </div>
 
-        <!-- Item Preview List -->
         <div id="preview-list"></div>
 
         <button id="btn-submit-pinata" class="btn-submit" style="display:none; width: 100%; padding: 12px; margin-top: 15px; background: #ff4d4d; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">
@@ -374,7 +325,6 @@ permalink: /upload/
 
         <div id="upload-loader" class="status-msg"></div>
 
-        <!-- Раздел с уже загруженными работами -->
         <div class="existing-nfts-section">
           <h3 style="color:#ff4d4d; margin-bottom: 5px;">Your Uploaded Works</h3>
           <div id="existing-nfts-status" style="font-size: 0.85em; color: #aaa;">Loading existing works...</div>
@@ -399,71 +349,35 @@ permalink: /upload/
   const GALLERY_BASE = "/assets/";
   const canvasEl = document.getElementById("gallery-canvas");
   const statusEl = document.getElementById("gallery-status");
-  const consoleOut = document.getElementById("gallery-console-output");
-  const consoleForm = document.getElementById("gallery-console-form");
-  const consoleInput = document.getElementById("gallery-console-input");
-  const clearBtn = document.getElementById("btn-clear-console");
+  const mobileToggle = document.getElementById("toggle-mobile-controls");
 
-  function appendLog(text, level = "log") {
-    if (!consoleOut) return;
-    const line = document.createElement("div");
-    if (level === "error") line.style.color = "#f87171";
-    else if (level === "warn") line.style.color = "#fbbf24";
-    else if (level === "cmd") line.style.color = "#34d399";
-    line.textContent = text;
-    consoleOut.appendChild(line);
-    consoleOut.scrollTop = consoleOut.scrollHeight;
+  window.__mobileControlsEnabled = false;
+
+  function syncMobileToggleToWasm() {
+    const enabled = !!(mobileToggle && mobileToggle.checked);
+    window.__mobileControlsEnabled = enabled;
+    if (window.Module && typeof window.Module._set_mobile_controls === "function") {
+      window.Module._set_mobile_controls(enabled ? 1 : 0);
+    }
   }
 
-  clearBtn?.addEventListener("click", () => {
-    if (consoleOut) consoleOut.innerHTML = "";
-  });
-
-  consoleForm?.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const cmd = (consoleInput?.value || "").trim();
-    if (!cmd) return;
-    appendLog("> " + cmd, "cmd");
-    consoleInput.value = "";
-    try {
-      const result = (0, eval)(cmd);
-      if (result !== undefined) appendLog(String(result));
-    } catch (err) {
-      appendLog(err && err.message ? err.message : String(err), "error");
-    }
-  });
-
-  const origLog = console.log.bind(console);
-  const origWarn = console.warn.bind(console);
-  const origError = console.error.bind(console);
-
-  console.log = (...args) => {
-    origLog(...args);
-    appendLog(args.map(a => typeof a === "object" ? JSON.stringify(a) : String(a)).join(" "), "log");
-  };
-  console.warn = (...args) => {
-    origWarn(...args);
-    appendLog(args.map(a => typeof a === "object" ? JSON.stringify(a) : String(a)).join(" "), "warn");
-  };
-  console.error = (...args) => {
-    origError(...args);
-    appendLog(args.map(a => typeof a === "object" ? JSON.stringify(a) : String(a)).join(" "), "error");
-  };
+  mobileToggle?.addEventListener("change", syncMobileToggleToWasm);
 
   window.Module = window.Module || {};
   Module.canvas = canvasEl;
   Module.locateFile = function(path) {
     return GALLERY_BASE + path;
   };
-  Module.print = function(text) {
-    appendLog(text, "log");
-  };
-  Module.printErr = function(text) {
-    appendLog(text, "error");
-  };
   Module.setStatus = function(text) {
     if (statusEl) {
       statusEl.textContent = text || "Gallery ready";
+    }
+  };
+  const prevOnRuntimeInitialized = Module.onRuntimeInitialized;
+  Module.onRuntimeInitialized = function() {
+    syncMobileToggleToWasm();
+    if (typeof prevOnRuntimeInitialized === "function") {
+      prevOnRuntimeInitialized();
     }
   };
 
@@ -471,8 +385,7 @@ permalink: /upload/
   script.src = GALLERY_BASE + "index.js";
   script.async = true;
   script.onerror = () => {
-    if (statusEl) statusEl.textContent = "Failed to load /assets/gallery/index.js";
-    appendLog("Failed to load " + GALLERY_BASE + "index.js", "error");
+    if (statusEl) statusEl.textContent = "Failed to load /assets/index.js";
   };
   document.body.appendChild(script);
 })();
