@@ -6,6 +6,9 @@ permalink: /upload/
 <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.2/ethers.umd.min.js"></script>
 
 <style>
+  html {
+    scrollbar-gutter: stable;
+  }
   .upload-workspace {
     width: 100%;
     box-sizing: border-box;
@@ -362,6 +365,22 @@ permalink: /upload/
   }
 
   mobileToggle?.addEventListener("change", syncMobileToggleToWasm);
+
+  function updatePageScrollLock() {
+    const active =
+      document.activeElement === canvasEl ||
+      document.pointerLockElement === canvasEl;
+    document.documentElement.style.overflow = active ? "hidden" : "";
+    document.body.style.overflow = active ? "hidden" : "";
+  }
+
+  canvasEl?.addEventListener("pointerdown", () => {
+    canvasEl.focus({ preventScroll: true });
+    updatePageScrollLock();
+  });
+  canvasEl?.addEventListener("focus", updatePageScrollLock);
+  canvasEl?.addEventListener("blur", updatePageScrollLock);
+  document.addEventListener("pointerlockchange", updatePageScrollLock);
 
   window.Module = window.Module || {};
   Module.canvas = canvasEl;
