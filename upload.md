@@ -56,6 +56,16 @@ permalink: /upload/
     border: 1px solid rgba(255, 77, 77, 0.6);
   }
 
+  .fullscreen-btn {
+    font-size: 12px;
+    color: #fff;
+    cursor: pointer;
+    background: rgba(0, 0, 0, 0.55);
+    padding: 4px 10px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 77, 77, 0.6);
+  }
+
   #gallery-canvas {
     display: block;
     width: 100%;
@@ -67,6 +77,16 @@ permalink: /upload/
     border-radius: 4px;
     outline: none;
     touch-action: none;
+  }
+
+  #gallery-canvas:fullscreen {
+    width: 100vw;
+    height: 100vh;
+    max-width: 100vw;
+    max-height: 100vh;
+    aspect-ratio: auto;
+    border: none;
+    border-radius: 0;
   }
 
   .web3-gate-wrapper {
@@ -291,10 +311,15 @@ permalink: /upload/
         <div id="gallery-status" style="font-size: 0.85em; color: #aaa;">
           Initializing gallery...
         </div>
-        <label class="mobile-toggle-label">
-          <input type="checkbox" id="toggle-mobile-controls">
-          <span>Mobile controls</span>
-        </label>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <label class="mobile-toggle-label">
+            <input type="checkbox" id="toggle-mobile-controls">
+            <span>Mobile controls</span>
+          </label>
+          <button type="button" id="btn-gallery-fullscreen" class="fullscreen-btn">
+            Fullscreen
+          </button>
+        </div>
       </div>
       <canvas id="gallery-canvas" tabindex="0"></canvas>
     </div>
@@ -353,6 +378,7 @@ permalink: /upload/
   const canvasEl = document.getElementById("gallery-canvas");
   const statusEl = document.getElementById("gallery-status");
   const mobileToggle = document.getElementById("toggle-mobile-controls");
+  const fullscreenBtn = document.getElementById("btn-gallery-fullscreen");
 
   window.__mobileControlsEnabled = false;
 
@@ -381,6 +407,27 @@ permalink: /upload/
   canvasEl?.addEventListener("focus", updatePageScrollLock);
   canvasEl?.addEventListener("blur", updatePageScrollLock);
   document.addEventListener("pointerlockchange", updatePageScrollLock);
+
+  fullscreenBtn?.addEventListener("click", async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await canvasEl.requestFullscreen();
+        canvasEl.focus({ preventScroll: true });
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (err) {
+      console.warn("Fullscreen error:", err);
+    }
+  });
+
+  document.addEventListener("fullscreenchange", () => {
+    const isFs = document.fullscreenElement === canvasEl;
+    if (fullscreenBtn) {
+      fullscreenBtn.textContent = isFs ? "Exit Fullscreen" : "Fullscreen";
+    }
+    updatePageScrollLock();
+  });
 
   window.Module = window.Module || {};
   Module.canvas = canvasEl;
