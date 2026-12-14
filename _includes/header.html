@@ -300,7 +300,9 @@ border: 1px solid #ff4d4d !important;
 border-radius: 6px;
 padding: 10px;
 color: #fff;
-font-family: "Bad Script", sans-serif;
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+font-style: normal;
+font-size: 15px;
 outline: none;
 width: 100%;
 box-sizing: border-box;
@@ -308,6 +310,96 @@ box-sizing: border-box;
 .auth-input-group input:focus {
 border-color: #ff6666 !important;
 box-shadow: 0 0 8px rgba(255, 77, 77, 0.6);
+}
+.auth-input-group textarea {
+background-image: url('/assets/background.webp') !important;
+background-repeat: repeat !important;
+opacity: 0.95;
+border: 1px solid #ff4d4d !important;
+border-radius: 6px;
+padding: 10px;
+color: #fff;
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+font-style: normal;
+font-size: 15px;
+outline: none;
+width: 100%;
+box-sizing: border-box;
+resize: vertical;
+min-height: 76px;
+}
+.profile-file-picker {
+display: flex;
+align-items: center;
+gap: 10px;
+background-image: url('/assets/background.webp') !important;
+background-repeat: repeat !important;
+opacity: 0.95;
+border: 1px solid #ff4d4d !important;
+border-radius: 6px;
+padding: 8px 10px;
+width: 100%;
+box-sizing: border-box;
+}
+.profile-file-btn {
+background: rgba(183, 28, 28, 0.7);
+color: #fff;
+border: 1px solid #ff4d4d;
+border-radius: 4px;
+padding: 5px 12px;
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+font-size: 13px;
+cursor: pointer;
+flex-shrink: 0;
+}
+.profile-file-btn:hover {
+background: rgba(229, 57, 53, 0.9);
+}
+.profile-file-name {
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+font-size: 13px;
+color: #ccc;
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
+}
+.auth-input-group textarea:focus {
+border-color: #ff6666 !important;
+box-shadow: 0 0 8px rgba(255, 77, 77, 0.6);
+}
+.profile-editor-section {
+display: flex;
+flex-direction: column;
+gap: 10px;
+margin: 10px 0;
+}
+.profile-photo-preview-wrap {
+display: flex;
+justify-content: center;
+margin-top: 6px;
+}
+.profile-photo-preview {
+max-width: 120px;
+max-height: 120px;
+border-radius: 6px;
+border: 1px solid #ff4d4d;
+object-fit: cover;
+}
+.profile-char-counter {
+font-size: 12px;
+color: #aaa;
+text-align: right;
+font-family: "Bad Script", sans-serif;
+}
+.profile-link-row {
+display: grid;
+grid-template-columns: 115px 1fr;
+gap: 8px;
+}
+@media (max-width: 480px) {
+.profile-link-row {
+grid-template-columns: 1fr;
+}
 }
 
 /* --- COMMON BUTTON BACKGROUND WITH WEBP & BLUR --- */
@@ -1318,6 +1410,46 @@ main { margin-top: 0px; }
 
 <div class="divider"></div>
 <button class="btn-submit" id="update-btn" onclick="updateData()"><span class="glitch-text">Update Balance & Points</span></button>
+
+<div class="divider"></div>
+<div class="history-title" style="margin-bottom: 10px;">Artist Profile</div>
+<div class="profile-editor-section">
+  <div class="auth-input-group">
+    <label for="profile-photo-file">Photo</label>
+    <input type="file" id="profile-photo-file" class="hidden" accept="image/*" onchange="handleProfilePhotoFile(event)">
+    <div class="profile-file-picker">
+      <button type="button" class="profile-file-btn" onclick="document.getElementById('profile-photo-file').click()">Choose file</button>
+      <span id="profile-file-name" class="profile-file-name">No file chosen</span>
+    </div>
+    <div class="profile-photo-preview-wrap hidden" id="profile-photo-preview-wrap">
+      <img id="profile-photo-preview" class="profile-photo-preview" alt="Artist photo preview">
+    </div>
+  </div>
+  <div class="auth-input-group">
+    <label for="profile-description">Description (max 200 chars)</label>
+    <textarea id="profile-description" maxlength="200" placeholder="Tell visitors about yourself..." oninput="updateProfileDescCounter()"></textarea>
+    <div class="profile-char-counter" id="profile-desc-counter">0 / 200</div>
+  </div>
+  <div class="auth-input-group">
+    <label>Links (max 10 chars name / 50 chars URL)</label>
+    <div class="profile-link-row">
+      <input type="text" id="profile-link-name-1" maxlength="10" placeholder="Name 1">
+      <input type="url" id="profile-link-url-1" maxlength="50" placeholder="https://... (max 50)">
+    </div>
+    <div class="profile-link-row">
+      <input type="text" id="profile-link-name-2" maxlength="10" placeholder="Name 2">
+      <input type="url" id="profile-link-url-2" maxlength="50" placeholder="https://... (max 50)">
+    </div>
+    <div class="profile-link-row">
+      <input type="text" id="profile-link-name-3" maxlength="10" placeholder="Name 3">
+      <input type="url" id="profile-link-url-3" maxlength="50" placeholder="https://... (max 50)">
+    </div>
+  </div>
+  <button type="button" class="btn-submit" id="save-profile-btn" onclick="saveArtistProfile()"><span class="glitch-text">Save Artist Profile</span></button>
+  <div id="profile-status" class="status-msg"></div>
+</div>
+
+<div class="divider"></div>
 <button class="btn-flat" style="margin-top:15px;" id="logout-btn" onclick="handleLogout()"><span class="glitch-text">Log Out</span></button>
 <div id="cabinet-status" class="status-msg"></div>
 </div>
@@ -1456,6 +1588,7 @@ main { margin-top: 0px; }
 })();
 
 const WORKER_URL = "https://nameless-snow-f3b7.fgfg57468.workers.dev";
+const PROFILE_WORKER_URL = "https://broken-frog-4c17.fgfg57468.workers.dev"; // URL 3-го воркера для анкет
 const modal = document.getElementById('authModal');
 const authCard = document.getElementById('authCard');
 const desktopBtn = document.getElementById('desktopAuthBtn');
@@ -1638,6 +1771,20 @@ if (mobileBtn) {
 closeBtn.addEventListener('click', () => { modal.classList.remove('active'); });
 modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('active'); });
 
+['keydown', 'keyup', 'keypress'].forEach(evtName => {
+    window.addEventListener(evtName, (e) => {
+        const activeEl = document.activeElement;
+        const isEditable = activeEl && (
+            activeEl.tagName === 'INPUT' ||
+            activeEl.tagName === 'TEXTAREA' ||
+            activeEl.isContentEditable
+        );
+        if (modal.classList.contains('active') || isEditable) {
+            e.stopImmediatePropagation();
+        }
+    }, true);
+});
+
 function updateAuthButtonText(isLoggedIn, username) {
     const iconElem = document.getElementById('desktopAuthIcon');
     const mobIcon = mobileBtn ? mobileBtn.querySelector('i') : null;
@@ -1667,6 +1814,7 @@ function openModalForm() {
         document.getElementById("cabinet-section").classList.remove("hidden");
         document.getElementById("modalTitle").innerText = "Personal Cabinet";
         document.getElementById("ui-username").innerText = currentUser;
+        loadArtistProfile();
         if (linkedWallet) {
             document.getElementById("ui-wallet").innerText = linkedWallet;
             document.getElementById("web3-connect-group").classList.add("hidden");
@@ -1754,6 +1902,7 @@ async function handleAuthSubmit(event) {
         document.getElementById("auth-section").classList.add("hidden");
         document.getElementById("cabinet-section").classList.remove("hidden");
         document.getElementById("modalTitle").innerText = "Personal Cabinet";
+        loadArtistProfile();
         if (linkedWallet) {
             document.getElementById("ui-wallet").innerText = linkedWallet;
             document.getElementById("web3-connect-group").classList.add("hidden");
@@ -1885,11 +2034,195 @@ async function updateData() {
     }
 }
 
+let profilePhotoData = "";
+
+function clearArtistProfileForm() {
+    profilePhotoData = "";
+    const fileEl = document.getElementById("profile-photo-file");
+    const descEl = document.getElementById("profile-description");
+    const statusEl = document.getElementById("profile-status");
+    if (fileEl) fileEl.value = "";
+    const fileNameEl = document.getElementById("profile-file-name");
+    if (fileNameEl) fileNameEl.innerText = "No file chosen";
+    if (descEl) descEl.value = "";
+    if (statusEl) statusEl.innerText = "";
+    for (let i = 1; i <= 3; i++) {
+        const nEl = document.getElementById(`profile-link-name-${i}`);
+        const uEl = document.getElementById(`profile-link-url-${i}`);
+        if (nEl) nEl.value = "";
+        if (uEl) uEl.value = "";
+    }
+    updateProfileDescCounter();
+    updateProfilePhotoPreview();
+}
+
+function updateProfileDescCounter() {
+    const descEl = document.getElementById("profile-description");
+    const counterEl = document.getElementById("profile-desc-counter");
+    if (!descEl || !counterEl) return;
+    const len = Array.from(descEl.value).length;
+    counterEl.innerText = `${len} / 200`;
+}
+
+function updateProfilePhotoPreview() {
+    const wrapEl = document.getElementById("profile-photo-preview-wrap");
+    const imgEl = document.getElementById("profile-photo-preview");
+    if (!wrapEl || !imgEl) return;
+    const val = (profilePhotoData || "").trim();
+    if (val.startsWith("data:image/") || val.startsWith("https://") || val.startsWith("http://")) {
+        imgEl.src = val;
+        wrapEl.classList.remove("hidden");
+    } else {
+        imgEl.removeAttribute("src");
+        wrapEl.classList.add("hidden");
+    }
+}
+
+function handleProfilePhotoFile(event) {
+    const file = event?.target?.files?.[0];
+    const statusEl = document.getElementById("profile-status");
+    const fileNameEl = document.getElementById("profile-file-name");
+    if (!file) return;
+    if (fileNameEl) fileNameEl.innerText = file.name;
+    if (!file.type.startsWith("image/")) {
+        if (statusEl) statusEl.innerText = "Error: Please select an image file.";
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+            const maxDim = 320;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+                const scale = Math.min(maxDim / w, maxDim / h);
+                w = Math.max(1, Math.round(w * scale));
+                h = Math.max(1, Math.round(h * scale));
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            profilePhotoData = canvas.toDataURL("image/jpeg", 0.82);
+            updateProfilePhotoPreview();
+            if (statusEl) statusEl.innerText = "Photo ready. Click Save Artist Profile.";
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function clampProfileChars(str, maxChars) {
+    return Array.from((str || "").trim()).slice(0, maxChars).join("");
+}
+
+async function loadArtistProfile() {
+    if (!currentUser) return;
+    const statusEl = document.getElementById("profile-status");
+    if (statusEl) statusEl.innerText = "Loading profile...";
+    try {
+        const res = await fetch(`${PROFILE_WORKER_URL}/get-artist-profile?username=${encodeURIComponent(currentUser)}`, {
+            cache: "no-store"
+        });
+        const rawText = await res.text();
+        let data = null;
+        try {
+            data = rawText ? JSON.parse(rawText) : null;
+        } catch (_) {
+            data = null;
+        }
+        if (!res.ok || !data) {
+            clearArtistProfileForm();
+            if (statusEl) statusEl.innerText = "Fill out your profile and save it.";
+            return;
+        }
+        const p = (data && data.profile) ? data.profile : data;
+        if (!p) {
+            clearArtistProfileForm();
+            return;
+        }
+        profilePhotoData = p.photoUrl || p.photo_url || "";
+        const fileNameEl = document.getElementById("profile-file-name");
+        if (fileNameEl) fileNameEl.innerText = profilePhotoData ? "Saved photo" : "No file chosen";
+        const descEl = document.getElementById("profile-description");
+        if (descEl) descEl.value = clampProfileChars(p.description || "", 200);
+        const links = Array.isArray(p.links) ? p.links : [];
+        for (let i = 1; i <= 3; i++) {
+            const item = links[i - 1] || {};
+            const nEl = document.getElementById(`profile-link-name-${i}`);
+            const uEl = document.getElementById(`profile-link-url-${i}`);
+            if (nEl) nEl.value = clampProfileChars(item.name || p[`link${i}_name`] || "", 10);
+            if (uEl) uEl.value = clampProfileChars(item.url || p[`link${i}_url`] || "", 50);
+        }
+        updateProfileDescCounter();
+        updateProfilePhotoPreview();
+        if (statusEl) statusEl.innerText = "";
+    } catch (err) {
+        if (statusEl) statusEl.innerText = `Profile load error: ${err.message}`;
+    }
+}
+
+async function saveArtistProfile() {
+    if (!currentUser) return;
+    const statusEl = document.getElementById("profile-status");
+    const saveBtn = document.getElementById("save-profile-btn");
+    const photoUrl = (profilePhotoData || "").trim();
+    const description = clampProfileChars(document.getElementById("profile-description")?.value || "", 200);
+    const links = [];
+    for (let i = 1; i <= 3; i++) {
+        links.push({
+            name: clampProfileChars(document.getElementById(`profile-link-name-${i}`)?.value || "", 10),
+            url: clampProfileChars(document.getElementById(`profile-link-url-${i}`)?.value || "", 50)
+        });
+    }
+
+    if (statusEl) statusEl.innerText = "Saving profile...";
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+        const res = await fetch(`${PROFILE_WORKER_URL}/save-artist-profile`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                username: currentUser,
+                photoUrl,
+                description,
+                links
+            })
+        });
+        const rawText = await res.text();
+        let data = null;
+        try {
+            data = rawText ? JSON.parse(rawText) : null;
+        } catch (_) {
+            data = null;
+        }
+        if (!res.ok || !data || data.success === false) {
+            const errMsg = (data && data.error) ? data.error : (rawText || `HTTP ${res.status}`);
+            if (statusEl) statusEl.innerText = `Error: ${errMsg}`;
+            return;
+        }
+        if (statusEl) statusEl.innerText = "Profile saved!";
+        window.dispatchEvent(new CustomEvent("artist_profile_updated", {
+            detail: { username: currentUser, photoUrl, description, links }
+        }));
+        setTimeout(() => {
+            if (statusEl && statusEl.innerText === "Profile saved!") statusEl.innerText = "";
+        }, 3000);
+    } catch (err) {
+        if (statusEl) statusEl.innerText = `Save error: ${err.message}`;
+    } finally {
+        if (saveBtn) saveBtn.disabled = false;
+    }
+}
+
 function handleLogout() {
     localStorage.clear();
     currentUser = null;
     currentPass = null;
     linkedWallet = null;
+    clearArtistProfileForm();
     updateAuthButtonText(false, null);
     dispatchAuthEvent(false, null, null);
     document.getElementById("cabinet-section").classList.add("hidden");
