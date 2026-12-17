@@ -78,22 +78,34 @@ pointer-events: none;
 }
 
 .bi {padding: 0.1em;}
-a:hover {text-decoration: none;}
+a:hover {
+  color: #ffeb3b !important;
+  text-decoration: none;
+}
+.site-header .page-link:hover,
+.dropdown-btn:hover,
+.site-nav .page-link:hover {
+  color: #ffeb3b !important;
+}
 
-/* --- BACKGROUND TEXTURE FOR PANELS AND MODALS --- */
+/* --- WEB3 / CYBERPUNK MARKETPLACE HEADER STYLING --- */
 .site-header {
 position: relative !important;
 top: 0;
 width: 100%;
 z-index: 1000;
+background-color: transparent !important;
+backdrop-filter: none !important;
+-webkit-backdrop-filter: none !important;
 background-image: url('/assets/background.webp') !important;
+background-blend-mode: normal !important;
 background-repeat: repeat !important;
 background-size: auto !important;
 background-position: left top !important;
-opacity: 0.95;
-box-shadow: none;
+opacity: 0.95 !important;
+box-shadow: 0 4px 30px rgba(0, 0, 0, 0.8);
 border-top: none;
-border-bottom: 1px solid rgba(255, 77, 77, 0.4);
+border-bottom: 1px solid rgba(255, 0, 85, 0.4);
 }
 
 body::after {
@@ -114,12 +126,17 @@ pointer-events: none;
 
 .site-header .page-link {
 color: #ffffff !important;
+font-family: "Amatic SC", sans-serif !important;
+font-size: 0.85em !important;
+font-weight: 400 !important;
+letter-spacing: 0.5px;
 }
 .menu-single .page-link {
-font-size: 1.2em !important;
+font-size: 0.85em !important;
 }
 .dropdown-btn {
-font-size: 1.2em !important;
+font-size: 0.85em !important;
+font-weight: 400 !important;
 }
 .site-footer {
 background-image: url('/assets/background.webp') !important;
@@ -453,14 +470,28 @@ transform: translateY(-1px);
 }
 
 /* --- SPECIAL LOGIN BUTTON STYLING --- */
-.desktop-only-login .page-link {
+.desktop-only-login .page-link,
+.mobile-login-trigger {
 background-color: rgba(139, 0, 0, 0.7) !important;
 border: 1px solid #00ff66 !important;
+border-radius: 50px !important;
+padding: 2px 10px !important;
+font-size: 0.85em !important;
 }
-.desktop-only-login .page-link:hover {
+.desktop-only-login .page-link span,
+.desktop-only-login .page-link i {
+font-size: 1em !important;
+}
+.desktop-only-login .page-link:hover,
+.mobile-login-trigger:hover {
 background-color: rgba(178, 34, 34, 0.9) !important;
-border-color: #33ff88 !important;
+border-color: #ffeb3b !important;
+color: #ffeb3b !important;
 box-shadow: 0 0 10px rgba(0, 255, 102, 0.6) !important;
+}
+.desktop-only-login .page-link:hover i,
+.desktop-only-login .page-link:hover span {
+color: #ffeb3b !important;
 }
 
 .web3-wallet-selectors {
@@ -930,9 +961,10 @@ color: #ffffff !important;
 .menu-toggle { display: none; -webkit-tap-highlight-color: transparent; }
 .site-nav {
 display: flex;
-justify-content: center;
+justify-content: space-between;
 align-items: center;
-padding: 0 14px;
+padding: 0 16px;
+width: 100%;
 float: none;
 -webkit-tap-highlight-color: transparent;
 }
@@ -940,26 +972,36 @@ float: none;
 .trigger {
 display: flex !important;
 position: static !important;
-width: auto !important;
+width: 100% !important;
 height: auto !important;
 background: transparent !important;
 padding: 0 !important;
 overflow: visible !important;
 align-items: center;
+justify-content: space-between !important;
 }
 .menu-grid {
 display: flex !important;
 flex-direction: row !important;
-gap: 0 !important;
-width: auto !important;
-max-width: none !important;
+justify-content: space-between !important;
+width: 100% !important;
+max-width: 100% !important;
 align-items: center;
 }
 .menu-main-row {
 display: flex !important;
 flex-wrap: nowrap !important;
-gap: 4px !important;
+gap: 10px !important;
 align-items: center !important;
+justify-content: flex-start !important;
+flex-grow: 0 !important;
+}
+
+.menu-single.desktop-only-login {
+margin-left: auto !important;
+margin-right: 0 !important;
+padding-right: 0 !important;
+flex-shrink: 0 !important;
 }
 
 .menu-dropdown {
@@ -1014,8 +1056,8 @@ border-bottom: 1px dashed rgba(255, 77, 77, 0.35) !important;
 border-radius: 0 !important;
 box-shadow: none !important;
 font-family: "Amatic SC", sans-serif !important;
-font-size: 1.35em !important;
-font-weight: bold !important;
+font-size: 0.85em !important;
+font-weight: 400 !important;
 letter-spacing: 0.5px;
 text-transform: uppercase;
 text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.9);
@@ -1086,8 +1128,8 @@ padding-bottom: 2px;
 .author-name-label {
 color: #ffffff;
 font-family: "Amatic SC", sans-serif;
-font-size: 1.35em;
-font-weight: bold;
+font-size: 0.85em;
+font-weight: 400;
 letter-spacing: 0.5px;
 text-transform: uppercase;
 text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.9);
@@ -1158,16 +1200,21 @@ justify-content: center;
 gap: 6px;
 width: auto !important;
 max-width: none !important;
-padding: 8px 14px !important;
+padding: 4px 10px !important;
 margin: 0 !important;
-background-color: rgba(183, 28, 28, 0.45) !important;
-font-size: 15px !important;
+background: transparent !important;
+background-color: transparent !important;
+background-image: none !important;
+border: none !important;
+border-radius: 0 !important;
+box-shadow: none !important;
+font-size: 0.85em !important;
 color: #ffffff !important;
 text-decoration: none;
 transition: all 0.2s ease;
 box-sizing: border-box;
 cursor: pointer;
-font-weight: bold;
+font-weight: 400 !important;
 text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.8);
 white-space: nowrap;
 }
@@ -1179,41 +1226,73 @@ white-space: nowrap;
   gap: 6px !important;
   width: auto !important;
   max-width: none !important;
-  padding: 8px 14px !important;
+  padding: 4px 10px !important;
   margin: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
   text-decoration: none;
   transition: all 0.2s ease;
   box-sizing: border-box;
   cursor: pointer;
-  font-weight: bold !important;
+  font-weight: 400 !important;
   text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.8);
   white-space: nowrap;
-  font-size: inherit !important;
+  font-size: 0.85em !important;
   color: #ffffff !important;
 }
 
 /* Tokens dropdown button */
 .menu-dropdown.tokens-dropdown .dropdown-btn {
-  background-color: rgba(20, 70, 50, 0.85) !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  box-shadow: none !important;
   color: #ffffff !important;
 }
 .menu-dropdown.tokens-dropdown .dropdown-btn:hover {
-  background-color: rgba(30, 100, 70, 0.95) !important;
+  background: transparent !important;
+  background-color: transparent !important;
   filter: brightness(1.25) !important;
 }
 
 /* Authors dropdown button */
 .menu-dropdown.authors-dropdown .dropdown-btn {
-  background-color: rgba(85, 35, 115, 0.85) !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  box-shadow: none !important;
   color: #ffffff !important;
 }
 .menu-dropdown.authors-dropdown .dropdown-btn:hover {
-  background-color: rgba(115, 45, 150, 0.95) !important;
+  background: transparent !important;
+  background-color: transparent !important;
   filter: brightness(1.25) !important;
 }
 
-.page-link:hover { 
-filter: brightness(1.25) !important; 
+.tokens-list-dropdown a.page-link:hover,
+.authors-list-dropdown .author-socials-group a.page-link:hover,
+.site-header .page-link:hover,
+.dropdown-btn:hover,
+.site-nav .page-link:hover,
+a:hover {
+  color: #ffeb3b !important;
+}
+
+.tokens-list-dropdown a.page-link:hover i,
+.tokens-list-dropdown a.page-link:hover span,
+.site-header .page-link:hover i,
+.site-header .page-link:hover span,
+.dropdown-btn:hover i,
+.dropdown-btn:hover span,
+a:hover i,
+a:hover span {
+  color: #ffeb3b !important;
 }
 .page-link i {
 width: auto !important;
@@ -1266,7 +1345,7 @@ main { margin-top: 0px; }
 {% endfor %}
 {% assign authors = authors_str | split: "," %}
 
-<div class="menu-grid">
+<div class="menu-grid" style="display: flex !important; justify-content: space-between !important; width: 100% !important; align-items: center !important;">
 <div class="menu-main-row">
 
 {% for item in site.nav %}
@@ -1327,14 +1406,15 @@ main { margin-top: 0px; }
 </div>
 </div>
 
-<!-- Desktop Log In button next to other menu items -->
-<div class="menu-single desktop-only-login">
+</div>
+
+<!-- Desktop Log In button pulled to the far right -->
+<div class="menu-single desktop-only-login" style="margin-left: auto !important;">
 <a class="page-link" id="desktopAuthBtn">
 <i class="bi bi-box-arrow-in-right" id="desktopAuthIcon"></i><span id="desktopAuthText" class="glitch-text">Log In</span>
 </a>
 </div>
 
-</div>
 </div>
 </div>
 </nav>
