@@ -1248,7 +1248,7 @@ main { margin-top: 0px; }
 <i class="bi bi-box-arrow-in-right"></i>
 </div>
 
-<header class="site-header" role="banner">
+<header class="site-header" role="banner" data-turbo-permanent>
 <nav class="site-nav">
 <label for="nav-trigger" class="menu-toggle">
 <i class="bi bi-list"></i>
@@ -1562,28 +1562,14 @@ main { margin-top: 0px; }
     if (e.persisted) stopPageGlitch();
   });
 
-  document.addEventListener('click', (e) => {
-    const link = e.target.closest('a[href]');
-    if (!link) return;
-    if (link.target === '_blank' || link.hasAttribute('download')) return;
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-
-    const rawHref = link.getAttribute('href');
-    if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:') || rawHref.startsWith('mailto:')) {
-      return;
-    }
-
-    try {
-      const url = new URL(link.href, window.location.href);
-      if (url.origin !== window.location.origin) return;
-      if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return;
-
-      startPageGlitch('Loading...');
-    } catch (_) {}
-  }, true);
-
-  window.addEventListener('beforeunload', () => {
+  document.addEventListener('turbo:visit', () => {
     startPageGlitch('Loading...');
+  });
+  document.addEventListener('turbo:load', () => {
+    stopPageGlitch();
+  });
+  document.addEventListener('turbo:render', () => {
+    stopPageGlitch();
   });
 })();
 

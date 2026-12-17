@@ -447,13 +447,16 @@ permalink: /upload/
     }
   };
 
-  const script = document.createElement("script");
-  script.src = GALLERY_BASE + "index.js";
-  script.async = true;
-  script.onerror = () => {
-    if (statusEl) statusEl.textContent = "Failed to load /assets/index.js";
-  };
-  document.body.appendChild(script);
+  if (!window._indexJsLoaded) {
+    window._indexJsLoaded = true;
+    const script = document.createElement("script");
+    script.src = GALLERY_BASE + "index.js";
+    script.async = true;
+    script.onerror = () => {
+      if (statusEl) statusEl.textContent = "Failed to load /assets/index.js";
+    };
+    document.body.appendChild(script);
+  }
 })();
 </script>
 

@@ -510,8 +510,24 @@
             if (images.length === 0) return;
             const galleriaData = images.map(imgUrl => ({ image: imgUrl, title: '', description: '' }));
             
-            setTimeout(() => {
+            const tryRun = () => {
+                const el = document.getElementById(containerId);
+                if (!el || el.offsetWidth === 0 || typeof Galleria === 'undefined') {
+                    requestAnimationFrame(tryRun);
+                    return;
+                }
                 try {
+                    if (typeof Galleria !== 'undefined' && typeof Galleria.get === 'function') {
+                        const instances = Galleria.get();
+                        if (instances) {
+                            instances.forEach(g => {
+                                if (g && g._element && g._element.id === containerId) {
+                                    try { g.destroy(); } catch(_) {}
+                                }
+                            });
+                        }
+                    }
+                    
                     const mobile = isMobileDevice();
                     const theme = mobile ? 'classic' : 'azur';
                     
@@ -525,10 +541,13 @@
                         showInfo: false 
                     });
                 } catch (e) { console.error(e); }
-            }, 200);
+            };
+            
+            requestAnimationFrame(tryRun);
         }
 
         async function initMastodonParser(containerId, config = {}) {
+            window.initMastodonParser = initMastodonParser;
             const finalConfig = { ...MASTODON_CONFIG, ...config };
             const container = document.getElementById(containerId);
             const indexContainer = document.getElementById('posts-index-container');

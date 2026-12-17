@@ -1,0 +1,112 @@
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="view-transition" content="same-origin">
+  {% seo %}
+  <link rel="stylesheet" href="{{ "/assets/main.css" | relative_url }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amatic+SC&family=Bad+Script&family=Marck+Script&display=swap" rel="stylesheet">
+  {%- feed_meta -%}
+  <style>
+    /* Плавное появление страницы без белых вспышек */
+    body {
+      opacity: 0;
+      transition: opacity 0.15s ease-in-out;
+    }
+    body.loaded {
+      opacity: 1 !important;
+    }
+
+    /* Киберпанк-оверлей с надписью LOADING... точным шрифтом сайта */
+    #page-glitch-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: #0d0d0d;
+      z-index: 999999;
+      opacity: 1;
+      pointer-events: none;
+      transition: opacity 0.2s ease-in-out;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #page-glitch-overlay.active {
+      opacity: 1;
+      animation: screenGlitch 0.15s infinite;
+    }
+    #page-glitch-overlay.fade-out {
+      opacity: 0;
+    }
+    #page-glitch-overlay::after {
+      content: "LOADING...";
+      font-family: "Amatic SC", sans-serif;
+      font-size: 56px;
+      font-weight: 400;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      animation: textGlitch 0.1s infinite;
+    }
+    @keyframes screenGlitch {
+      0% { transform: translate(0, 0); filter: invert(0); }
+      20% { transform: translate(-3px, 2px); filter: invert(0.2) contrast(150%); }
+      40% { transform: translate(2px, -2px); }
+      60% { transform: translate(-2px, 1px); filter: invert(0.1); }
+      80% { transform: translate(3px, -1px); }
+      100% { transform: translate(0, 0); filter: invert(0); }
+    }
+    @keyframes textGlitch {
+      0% { opacity: 1; transform: skew(0deg); color: #ccc; }
+      50% { opacity: 0.9; transform: skew(-10deg); color: #ff0055; }
+      100% { opacity: 1; transform: skew(0deg); color: #888; }
+    }
+  </style>
+  <script>
+    function revealPage() {
+      document.body.classList.add('loaded');
+      const overlay = document.getElementById('page-glitch-overlay');
+      if (overlay) {
+        overlay.classList.add('fade-out');
+        setTimeout(() => overlay.remove(), 250);
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", revealPage);
+    window.addEventListener("load", revealPage);
+    window.addEventListener("pageshow", function(event) {
+      document.body.style.opacity = '1';
+      revealPage();
+    });
+
+    document.addEventListener('click', function(e) {
+      const link = e.target.closest('a');
+      if (!link) return;
+      const href = link.getAttribute('href');
+      if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('javascript:')) return;
+      if (link.target === '_blank' || link.hasAttribute('download')) return;
+      
+      const url = new URL(link.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+
+      e.preventDefault();
+      
+      let overlay = document.getElementById('page-glitch-overlay');
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'page-glitch-overlay';
+        document.body.appendChild(overlay);
+      }
+      overlay.classList.remove('fade-out');
+      overlay.classList.add('active');
+      document.body.style.opacity = '0';
+
+      setTimeout(() => {
+        window.location.href = url.href;
+      }, 150);
+    });
+  </script>
+</head>
