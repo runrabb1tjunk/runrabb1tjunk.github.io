@@ -396,7 +396,7 @@
                     const decodedDoc = docParser.parseFromString(rawContent, 'text/html');
                     rawContent = decodedDoc.body.innerHTML;
                 } catch (e) {
-                    console.error("Ошибка предварительного декодирования:", e);
+                    console.error("Preliminary decoding error:", e);
                 }
 
                 const hashtags = post.tags ? post.tags.map(tag => tag.name.toLowerCase()) : [];
