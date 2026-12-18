@@ -58,9 +58,9 @@ kramdown:
 
 nav:
   - title: runrabb1tjunk
-    url: /
+    url: /blog
   - title: NFT_upload
-    url: /upload
+    url: /
 
   - title: secretfiles
     url: /secretfiles

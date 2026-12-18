@@ -1,6 +1,6 @@
 ---
 layout: page
-permalink: /upload/
+permalink: /
 ---
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.2/ethers.umd.min.js"></script>

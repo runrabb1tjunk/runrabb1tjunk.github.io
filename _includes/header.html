@@ -130,6 +130,7 @@ font-family: "Amatic SC", sans-serif !important;
 font-size: 0.85em !important;
 font-weight: 400 !important;
 letter-spacing: 0.5px;
+text-transform: none !important;
 }
 .menu-single .page-link {
 font-size: 0.85em !important;
@@ -137,6 +138,7 @@ font-size: 0.85em !important;
 .dropdown-btn {
 font-size: 0.85em !important;
 font-weight: 400 !important;
+text-transform: none !important;
 }
 .site-footer {
 background-image: url('/assets/background.webp') !important;
@@ -346,7 +348,7 @@ resize: vertical;
 min-height: 76px;
 }
 .profile-file-picker {
-display: flex;
+display: inline-flex;
 align-items: center;
 gap: 10px;
 background-image: url('/assets/background.webp') !important;
@@ -354,8 +356,8 @@ background-repeat: repeat !important;
 opacity: 0.95;
 border: 1px solid #ff4d4d !important;
 border-radius: 6px;
-padding: 8px 10px;
-width: 100%;
+padding: 6px 10px;
+width: auto;
 box-sizing: border-box;
 }
 .profile-file-btn {
@@ -392,12 +394,15 @@ margin: 10px 0;
 }
 .profile-photo-preview-wrap {
 display: flex;
-justify-content: center;
+width: 100% !important;
 margin-top: 6px;
 }
 .profile-photo-preview {
-max-width: 120px;
-max-height: 120px;
+width: 100% !important;
+aspect-ratio: 1 / 1 !important;
+height: auto !important;
+max-width: none !important;
+max-height: none !important;
 border-radius: 6px;
 border: 1px solid #ff4d4d;
 object-fit: cover;
@@ -585,7 +590,7 @@ padding-bottom: 4px;
 display: flex;
 position: fixed;
 top: 15px;
-right: 75px;
+left: 15px;
 z-index: 1010;
 background-color: rgba(139, 0, 0, 0.7) !important;
 border: 1px solid #00ff66 !important;
@@ -758,7 +763,7 @@ align-items: center !important;
 justify-content: center !important;
 gap: 8px !important;
 color: #7ef9c7 !important;
-font-size: 1.55em !important;
+font-size: 1.3em !important;
 font-weight: bold !important;
 text-align: center !important;
 padding: 0 12px 4px 12px !important;
@@ -911,8 +916,45 @@ color: #ffffff !important;
 @media (min-width: 768px) and (min-height: 501px) {
 /* Disable scrolling in cabinet card for desktop */
 .auth-card {
+max-width: 860px !important;
 max-height: none !important;
 overflow-y: visible !important;
+}
+
+#cabinet-section {
+display: grid !important;
+grid-template-columns: 1fr 1fr !important;
+gap: 35px !important;
+align-items: stretch !important;
+}
+
+.cabinet-col {
+display: flex !important;
+flex-direction: column !important;
+justify-content: space-between !important;
+height: 100% !important;
+gap: 12px !important;
+}
+
+#logout-btn {
+grid-column: 1 / -1 !important;
+width: 100% !important;
+max-width: 280px !important;
+margin: 20px auto 0 auto !important;
+display: block !important;
+}
+
+/* Desktop header link font size & casing */
+.site-header .page-link {
+font-size: var(--header-font-size) !important;
+text-transform: var(--header-text-transform) !important;
+}
+.menu-single .page-link {
+font-size: var(--header-font-size) !important;
+}
+.dropdown-btn {
+font-size: var(--header-font-size) !important;
+text-transform: var(--header-text-transform) !important;
 }
 
 /* Desktop brand logo: plain phrase logo without button borders/background */
@@ -1238,11 +1280,12 @@ white-space: nowrap;
   transition: all 0.2s ease;
   box-sizing: border-box;
   cursor: pointer;
-  font-weight: 400 !important;
+  font-weight: var(--header-font-weight) !important;
   text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.8);
   white-space: nowrap;
-  font-size: 0.85em !important;
-  color: #ffffff !important;
+  font-size: var(--header-font-size) !important;
+  color: var(--header-text-color) !important;
+  text-transform: var(--header-text-transform) !important;
 }
 
 /* Tokens dropdown button */
@@ -1446,6 +1489,7 @@ main { margin-top: 0px; }
 </div>
 <!-- PERSONAL CABINET SECTION -->
 <div id="cabinet-section" class="hidden">
+<div class="cabinet-col">
 <div class="info-item">
 <span class="info-label">Hello, </span>
 <span class="info-value" id="ui-username">username</span>
@@ -1460,7 +1504,6 @@ main { margin-top: 0px; }
 <button class="btn-web3 btn-trust" id="btn-tw" onclick="connectWallet('trust')"><span class="glitch-text">Trust Wallet</span></button>
 <button class="btn-web3 btn-phantom" id="btn-ph" onclick="connectWallet('phantom')"><span class="glitch-text">Phantom</span></button>
 </div>
-<div class="divider"></div>
 
 <!-- 1. Kowasugi (Polygon) -->
 <div class="info-item">
@@ -1476,8 +1519,6 @@ main { margin-top: 0px; }
   <span class="info-value" id="ui-points" style="color: #ffff00;">0.00</span>
 </div>
 
-<div class="divider"></div>
-
 <!-- 2. Conceal (Polygon) -->
 <div class="info-item">
   <span class="info-label">Conceal Balance:</span>
@@ -1488,11 +1529,11 @@ main { margin-top: 0px; }
   <span class="info-value" id="ui-conceal-tier" style="color: #00ff66;">0</span>
 </div>
 
-<div class="divider"></div>
 <button class="btn-submit" id="update-btn" onclick="updateData()"><span class="glitch-text">Update Balance & Points</span></button>
+<div id="cabinet-status" class="status-msg"></div>
+</div>
 
-<div class="divider"></div>
-<div class="history-title" style="margin-bottom: 10px;">Artist Profile</div>
+<div class="cabinet-col">
 <div class="profile-editor-section">
   <div class="auth-input-group">
     <label for="profile-photo-file">Photo</label>
@@ -1528,10 +1569,9 @@ main { margin-top: 0px; }
   <button type="button" class="btn-submit" id="save-profile-btn" onclick="saveArtistProfile()"><span class="glitch-text">Save Artist Profile</span></button>
   <div id="profile-status" class="status-msg"></div>
 </div>
+</div>
 
-<div class="divider"></div>
-<button class="btn-flat" style="margin-top:15px;" id="logout-btn" onclick="handleLogout()"><span class="glitch-text">Log Out</span></button>
-<div id="cabinet-status" class="status-msg"></div>
+<button class="btn-flat" id="logout-btn" onclick="handleLogout()"><span class="glitch-text">Log Out</span></button>
 </div>
 </div>
 </div>
@@ -1878,7 +1918,7 @@ function openModalForm() {
     if (currentUser) {
         document.getElementById("auth-section").classList.add("hidden");
         document.getElementById("cabinet-section").classList.remove("hidden");
-        document.getElementById("modalTitle").innerText = "Personal Cabinet";
+        document.getElementById("modalTitle").innerText = "User Dashboard";
         document.getElementById("ui-username").innerText = currentUser;
         loadArtistProfile();
         if (linkedWallet) {
@@ -1967,7 +2007,7 @@ async function handleAuthSubmit(event) {
         document.getElementById("ui-username").innerText = currentUser;
         document.getElementById("auth-section").classList.add("hidden");
         document.getElementById("cabinet-section").classList.remove("hidden");
-        document.getElementById("modalTitle").innerText = "Personal Cabinet";
+        document.getElementById("modalTitle").innerText = "User Dashboard";
         loadArtistProfile();
         if (linkedWallet) {
             document.getElementById("ui-wallet").innerText = linkedWallet;

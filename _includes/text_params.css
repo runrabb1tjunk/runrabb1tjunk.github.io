@@ -1,0 +1,39 @@
+/* ==========================================================================
+   Centralized Typography & Text Parameters (Easy Editing)
+   Edit values here to instantly adjust site-wide and component text styles.
+   ========================================================================== */
+
+:root {
+  /* --- Global Body Text --- */
+  --site-font-family: "Amatic SC", sans-serif;
+  --body-font: 400 1.4em var(--site-font-family);
+  --body-color: #000;
+  --body-line-height: 1.4;
+
+  /* --- Header / Navigation Text & Buttons --- */
+  --header-font-family: "Amatic SC", sans-serif;
+  --header-font-size: 1.275em; /* 1.5x larger than original 0.85em */
+  --header-font-weight: 400;
+  --header-letter-spacing: 0.5px;
+  --header-text-color: #ffffff;
+  --header-text-transform: uppercase;
+
+  /* --- Header Dropdown Buttons & Mobile Nav --- */
+  --header-dropdown-font-size: 1.275em;
+  --header-dropdown-font-weight: 400;
+  --header-mobile-nav-font-size: 1.3em;
+
+  /* --- Mastodon / Posts Text --- */
+  --post-font-family: inherit;
+  --post-font-size: 1rem;
+  --post-line-height: 1.4;
+  --post-text-color: #fff;
+  --post-title-color: #007cba;
+
+  /* --- Secret Files / IPFS Gateway Card Text --- */
+  --gateway-title-font-size: 2.5rem;
+  --gateway-title-color: #007cba;
+  --gateway-desc-font-size: 1.5rem;
+  --gateway-desc-color: #fff;
+  --gateway-outer-border: 1px solid #ff4d4d; /* Outer container red border */
+}
