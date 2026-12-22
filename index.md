@@ -474,7 +474,7 @@ function generateRandomHash() {
 (function() {
     const WORKER_URL = "https://throbbing-silence-679f.fgfg57468.workers.dev/";
     const FACTORY_CONTRACT_ADDRESS = '0x10f44a41BE5CE208d47524Ff6FB77E21a9D8cA52';
-    const RPC_URL = 'https://polygon-mainnet.infura.io/v3/0594ea55d3cc4d2ba85c685603762bf6'; 
+    const RPC_URL = 'https://polygon-mainnet.g.alchemy.com/v2/TMbYtqLMNx-j6CT-UU6mM'; 
 
     const FACTORY_ABI = [
         "function batchMintAndList(string[] calldata _names, string[] calldata _tokenURIs, uint256[] calldata _prices) external",
