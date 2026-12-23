@@ -2,7 +2,7 @@
 layout: page
 permalink: /
 ---
-<script src="[https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.2/ethers.umd.min.js](https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.2/ethers.umd.min.js)"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.2/ethers.umd.min.js"></script>
 
 <style>
 html {
@@ -331,9 +331,9 @@ html {
     <div class="upload-card">
       <div style="text-align:center; margin-bottom: 15px; font-size: 0.9em; color: #aaa;">
         Download current version of gallery client at
-        <a href="[https://demidmorozov.itch.io/sphere-gallery](https://demidmorozov.itch.io/sphere-gallery)" target="_blank" rel="noopener noreferrer" style="color: #ff4d4d; font-weight: bold; text-decoration: underline;">
-          [https://demidmorozov.itch.io/sphere-gallery](https://demidmorozov.itch.io/sphere-gallery)
-        </a>
+        <a href="https://demidmorozov.itch.io/sphere-gallery" target="_blank" rel="noopener noreferrer" style="color: #ff4d4d; font-weight: bold; text-decoration: underline;">
+  https://demidmorozov.itch.io/sphere-gallery
+</a>
       </div>
 
       <div id="upload-auth-status" class="status-lock-notice" style="text-align:center; margin-bottom:15px;">
