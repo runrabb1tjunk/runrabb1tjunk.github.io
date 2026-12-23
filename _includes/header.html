@@ -921,7 +921,7 @@ max-height: none !important;
 overflow-y: visible !important;
 }
 
-#cabinet-section {
+#cabinet-section:not(.hidden) {
 display: grid !important;
 grid-template-columns: 1fr 1fr !important;
 gap: 35px !important;
@@ -1694,6 +1694,7 @@ main { margin-top: 0px; }
 })();
 
 const WORKER_URL = "https://nameless-snow-f3b7.fgfg57468.workers.dev";
+const AUTH_WORKER_URL = "https://autumn-sun-8719.fgfg57468.workers.dev"; // Новый воркер авторизации и сессий
 const PROFILE_WORKER_URL = "https://broken-frog-4c17.fgfg57468.workers.dev"; // URL 3-го воркера для анкет
 const modal = document.getElementById('authModal');
 const authCard = document.getElementById('authCard');
@@ -1849,17 +1850,90 @@ function setButtonGlitchText(elementOrId, newText) {
   }
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-    const savedUser = localStorage.getItem('app_currentUser');
-    const savedPass = localStorage.getItem('app_currentPass');
-    if (savedUser && savedPass) {
-        currentUser = savedUser;
-        currentPass = savedPass;
-        linkedWallet = localStorage.getItem('app_linkedWallet');
-        updateAuthButtonText(true, currentUser);
-        dispatchAuthEvent(true, currentUser, linkedWallet);
+// Global fetch interceptor for Cloudflare workers (ensures session token, username, and token in json payloads)
+(function() {
+    const originalFetch = window.fetch;
+    window.fetch = async function(resource, init) {
+        init = init || {};
+        const urlStr = typeof resource === 'string' ? resource : (resource && resource.url ? resource.url : '');
+        const method = (init.method || 'GET').toUpperCase();
+        if (urlStr.includes('workers.dev')) {
+            // Never add auth headers to file downloads or image gets (/get-file)
+            if (urlStr.includes('/get-file') || method === 'GET') {
+                return originalFetch.call(this, resource, init);
+            }
+
+            init.headers = init.headers || {};
+            const token = sessionStorage.getItem('session_token');
+            if (token) {
+                if (init.headers instanceof Headers) {
+                    if (!init.headers.has('Authorization')) {
+                        init.headers.set('Authorization', `Bearer ${token}`);
+                    }
+                } else {
+                    if (!init.headers['Authorization'] && !init.headers['authorization']) {
+                        init.headers['Authorization'] = `Bearer ${token}`;
+                    }
+                }
+            }
+            if (init.body && typeof init.body === 'string' && method !== 'GET') {
+                try {
+                    const obj = JSON.parse(init.body);
+                    if (token && !obj.token && !obj.session_token) {
+                        obj.token = token;
+                        obj.session_token = token;
+                    }
+                    const user = localStorage.getItem('app_currentUser');
+                    if (user && !obj.username) {
+                        obj.username = user;
+                    }
+                    init.body = JSON.stringify(obj);
+                } catch(e) {}
+            }
+        }
+        return originalFetch.call(this, resource, init);
+    };
+})();
+
+document.addEventListener("DOMContentLoaded", async () => {
+    const token = sessionStorage.getItem('session_token');
+    if (token) {
+        try {
+            const res = await fetch(`${AUTH_WORKER_URL}/api/verify`, {
+                method: "POST",
+                headers: { "Authorization": `Bearer ${token}` }
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                currentUser = data.username;
+                localStorage.setItem('app_currentUser', currentUser);
+                linkedWallet = data.wallet || null;
+                if (data.wallet) {
+                    sessionStorage.setItem('app_linkedWallet', data.wallet);
+                } else {
+                    sessionStorage.removeItem('app_linkedWallet');
+                }
+                updateAuthButtonText(true, currentUser);
+                dispatchAuthEvent(true, currentUser, linkedWallet);
+                fetchUserPointsBackground();
+            } else {
+                sessionStorage.clear();
+                localStorage.removeItem('app_linkedWallet');
+                sessionStorage.removeItem('app_linkedWallet');
+                updateAuthButtonText(false, null);
+                document.getElementById("cabinet-section").classList.add("hidden");
+                document.getElementById("auth-section").classList.remove("hidden");
+            }
+        } catch (e) {
+            console.error("Session verification failed:", e);
+            updateAuthButtonText(false, null);
+            document.getElementById("cabinet-section").classList.add("hidden");
+            document.getElementById("auth-section").classList.remove("hidden");
+        }
     } else {
         updateAuthButtonText(false, null);
+        document.getElementById("cabinet-section").classList.add("hidden");
+        document.getElementById("auth-section").classList.remove("hidden");
     }
     checkInstalledWallets();
     setupButtonHoverGlitch();
@@ -1867,6 +1941,31 @@ document.addEventListener("DOMContentLoaded", () => {
     requestAnimationFrame(() => refreshIdleGlitches());
     window.addEventListener('load', () => refreshIdleGlitches(), { once: true });
 });
+
+async function fetchUserPointsBackground() {
+    try {
+        const token = sessionStorage.getItem('session_token');
+        if (!token) return;
+        const res = await fetch(`${WORKER_URL}/api/user-points`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+            },
+            body: JSON.stringify({ token: token })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+            const pts = String(data.points || "0.00");
+            localStorage.setItem('app_currentPoints', pts);
+            const ptsElem = document.getElementById("ui-points");
+            if (ptsElem) ptsElem.innerText = pts;
+            window.dispatchEvent(new CustomEvent("user_points_updated", { detail: { points: pts } }));
+        }
+    } catch (err) {
+        console.warn("Background points fetch failed:", err);
+    }
+}
 
 if (desktopBtn) {
     desktopBtn.addEventListener('click', (e) => { e.preventDefault(); openModalForm(); });
@@ -1946,6 +2045,8 @@ function resetAuthForm(toRegister) {
     isRegisterMode = toRegister;
     const title = document.getElementById('modalTitle');
     document.getElementById("auth-status").innerText = "";
+    document.getElementById("cabinet-section").classList.add("hidden");
+    document.getElementById("auth-section").classList.remove("hidden");
     if (isRegisterMode) {
         title.innerText = "Register";
         setButtonGlitchText('submitBtn', "Create Account");
@@ -1978,7 +2079,7 @@ async function handleAuthSubmit(event) {
     submitBtn.disabled = true;
     try {
         const endpoint = isRegisterMode ? "/api/register" : "/api/login";
-        const response = await fetch(`${WORKER_URL}${endpoint}`, {
+        const response = await fetch(`${AUTH_WORKER_URL}${endpoint}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ username: uInput, password: pInput })
@@ -1993,13 +2094,17 @@ async function handleAuthSubmit(event) {
             resetAuthForm(false);
             return;
         }
-        currentUser = data.user.username;
-        currentPass = pInput;
-        linkedWallet = data.user.wallet;
         
+        currentUser = data.username;
         localStorage.setItem('app_currentUser', currentUser);
-        localStorage.setItem('app_currentPass', currentPass);
-        if (linkedWallet) localStorage.setItem('app_linkedWallet', linkedWallet);
+        const sessionToken = data.token;
+        linkedWallet = data.wallet || null;
+        sessionStorage.setItem('session_token', sessionToken);
+        if (linkedWallet) {
+            sessionStorage.setItem('app_linkedWallet', linkedWallet);
+        } else {
+            sessionStorage.removeItem('app_linkedWallet');
+        }
 
         updateAuthButtonText(true, currentUser);
         dispatchAuthEvent(true, currentUser, linkedWallet);
@@ -2009,6 +2114,7 @@ async function handleAuthSubmit(event) {
         document.getElementById("cabinet-section").classList.remove("hidden");
         document.getElementById("modalTitle").innerText = "User Dashboard";
         loadArtistProfile();
+        
         if (linkedWallet) {
             document.getElementById("ui-wallet").innerText = linkedWallet;
             document.getElementById("web3-connect-group").classList.add("hidden");
@@ -2079,13 +2185,17 @@ async function connectWallet(walletType) {
             method: "personal_sign",
             params: [message, walletAddress]
         });
+        const token = sessionStorage.getItem('session_token');
         statusDiv.innerText = "Sending verification to server...";
         const response = await fetch(`${WORKER_URL}/api/link-wallet`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { 
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+            },
             body: JSON.stringify({
                 username: currentUser,
-                password: currentPass,
+                token: token,
                 walletAddress: walletAddress,
                 signature: signature,
                 message: message
@@ -2116,12 +2226,16 @@ async function updateData() {
     statusDiv.innerText = "Synchronizing data...";
     updateBtn.disabled = true;
     try {
+        const token = sessionStorage.getItem('session_token');
         const response = await fetch(`${WORKER_URL}/api/link-wallet`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { 
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+            },
             body: JSON.stringify({
                 username: currentUser,
-                password: currentPass,
+                token: token,
                 walletAddress: linkedWallet
             })
         });
@@ -2139,6 +2253,8 @@ async function updateData() {
         updateBtn.disabled = false;
     }
 }
+
+
 
 let profilePhotoData = "";
 
@@ -2323,10 +2439,24 @@ async function saveArtistProfile() {
     }
 }
 
-function handleLogout() {
-    localStorage.clear();
+async function handleLogout() {
+    const token = sessionStorage.getItem('session_token');
+    if (token) {
+        try {
+            await fetch(`${AUTH_WORKER_URL}/api/logout`, {
+                method: "POST",
+                headers: { "Authorization": `Bearer ${token}` }
+            });
+        } catch (e) {
+            console.error("Logout error:", e);
+        }
+    }
+    sessionStorage.clear();
+    localStorage.removeItem('app_currentUser');
+    localStorage.removeItem('app_currentPass');
+    localStorage.removeItem('app_linkedWallet');
+    sessionStorage.removeItem('app_linkedWallet');
     currentUser = null;
-    currentPass = null;
     linkedWallet = null;
     clearArtistProfileForm();
     updateAuthButtonText(false, null);

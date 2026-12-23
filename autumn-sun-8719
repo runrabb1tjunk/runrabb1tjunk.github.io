@@ -1,0 +1,145 @@
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+};
+
+async function hashPassword(password) {
+  const msgBuffer = new TextEncoder().encode(password);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", msgBuffer);
+  return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function generateSessionToken() {
+  const array = new Uint8Array(32);
+  crypto.getRandomValues(array);
+  return Array.from(array, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function authenticateUser(request, env) {
+  const authHeader = request.headers.get("Authorization");
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return null;
+  }
+  const token = authHeader.split(" ")[1];
+  
+  const session = await env.DB.prepare(
+    `SELECT s.user_id, u.username, s.expires_at 
+     FROM sessions s 
+     JOIN users u ON s.user_id = u.id 
+     WHERE s.token = ?`
+  ).bind(token).first();
+
+  if (!session || new Date(session.expires_at) < new Date()) {
+    return null;
+  }
+
+  return { userId: session.user_id, username: session.username };
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
+
+    const url = new URL(request.url);
+
+    try {
+      if (request.method === "POST" && url.pathname === "/api/register") {
+        let body;
+        try {
+          body = await request.json();
+        } catch (e) {
+          return new Response(JSON.stringify({ error: "Invalid JSON" }), { status: 400, headers: corsHeaders });
+        }
+
+        const { username, password } = body;
+        if (!username || !password || username.trim() === "" || password.trim() === "") {
+          return new Response(JSON.stringify({ error: "Username and password are required" }), { status: 400, headers: corsHeaders });
+        }
+
+        const existing = await env.DB.prepare(`SELECT id FROM users WHERE username = ?`).bind(username).first();
+        if (existing) {
+          return new Response(JSON.stringify({ error: "Username already exists" }), { status: 409, headers: corsHeaders });
+        }
+
+        const passwordHash = await hashPassword(password);
+        await env.DB.prepare(`INSERT INTO users (username, password_hash) VALUES (?, ?)`).bind(username, passwordHash).run();
+
+        const newUser = await env.DB.prepare(`SELECT id FROM users WHERE username = ?`).bind(username).first();
+        if (newUser && newUser.id) {
+          await env.DB.prepare(
+            `INSERT INTO user_points_spent (user_id, amount, description, painting_id) VALUES (?, ?, ?, ?)`
+          ).bind(newUser.id, -100, "Welcome registration bonus", null).run();
+        }
+
+        return new Response(JSON.stringify({ success: true, message: "User registered successfully" }), { status: 201, headers: corsHeaders });
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/login") {
+        let body;
+        try {
+          body = await request.json();
+        } catch (e) {
+          return new Response(JSON.stringify({ error: "Invalid JSON" }), { status: 400, headers: corsHeaders });
+        }
+
+        const { username, password } = body;
+        if (!username || !password) {
+          return new Response(JSON.stringify({ error: "Missing credentials" }), { status: 400, headers: corsHeaders });
+        }
+
+        const passwordHash = await hashPassword(password);
+        const user = await env.DB.prepare(`SELECT id FROM users WHERE username = ? AND password_hash = ?`).bind(username, passwordHash).first();
+
+        if (!user) {
+          return new Response(JSON.stringify({ error: "Invalid username or password" }), { status: 401, headers: corsHeaders });
+        }
+
+        const token = generateSessionToken();
+        const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(); // 24 hours session
+
+        await env.DB.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)`).bind(token, user.id, expiresAt).run();
+
+        const walletData = await env.DB.prepare(`SELECT wallet_address FROM user_wallets WHERE user_id = ?`).bind(user.id).first();
+
+        return new Response(JSON.stringify({
+          success: true,
+          token: token,
+          username: username,
+          wallet: walletData ? walletData.wallet_address : null
+        }), { status: 200, headers: corsHeaders });
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/verify") {
+        const user = await authenticateUser(request, env);
+        if (!user) {
+          return new Response(JSON.stringify({ success: false, error: "Invalid or expired session" }), { status: 401, headers: corsHeaders });
+        }
+        const walletData = await env.DB.prepare(`SELECT wallet_address FROM user_wallets WHERE user_id = ?`).bind(user.userId).first();
+
+        return new Response(JSON.stringify({ 
+          success: true, 
+          username: user.username,
+          wallet: walletData ? walletData.wallet_address : null
+        }), { status: 200, headers: corsHeaders });
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/logout") {
+        const authHeader = request.headers.get("Authorization");
+        if (authHeader && authHeader.startsWith("Bearer ")) {
+          const token = authHeader.split(" ")[1];
+          await env.DB.prepare(`DELETE FROM sessions WHERE token = ?`).bind(token).run();
+        }
+        return new Response(JSON.stringify({ success: true, message: "Logged out successfully" }), { status: 200, headers: corsHeaders });
+      }
+
+      return new Response(JSON.stringify({ error: "Not Found" }), { status: 404, headers: corsHeaders });
+
+    } catch (err) {
+      console.error("Auth Worker Error:", err);
+      return new Response(JSON.stringify({ error: "Internal Server Error", details: err.message }), { status: 500, headers: corsHeaders });
+    }
+  }
+};

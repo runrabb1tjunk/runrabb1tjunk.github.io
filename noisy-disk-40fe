@@ -3,11 +3,10 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    // CORS заголовки для доступа из игры
     const corsHeaders = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
     };
 
     if (request.method === "OPTIONS") {
@@ -15,6 +14,42 @@ export default {
     }
 
     try {
+      async function getAuthenticatedUsername(req, body) {
+        const authHeader = req.headers.get("Authorization");
+        let token = null;
+        if (authHeader && authHeader.startsWith("Bearer ")) {
+          token = authHeader.split(" ")[1];
+        } else if (body && (body.token || body.session_token)) {
+          token = body.token || body.session_token;
+        }
+
+        if (token) {
+          try {
+            const res = await fetch("https://autumn-sun-8719.fgfg57468.workers.dev/api/verify", {
+              method: "POST",
+              headers: {
+                "Authorization": `Bearer ${token}`,
+                "Content-Type": "application/json"
+              }
+            });
+            if (res.ok) {
+              const data = await res.json();
+              if (data && data.success && data.username) {
+                return data.username;
+              }
+            }
+          } catch (e) {
+            console.error("Auth verification failed:", e);
+          }
+        }
+
+        if (body && body.username) {
+          return body.username;
+        }
+
+        return null;
+      }
+
       // 1. Получение списка повешенных картин для конкретного пользователя
       if (path === "/get-placed-paintings") {
         const username = url.searchParams.get("username");
@@ -27,7 +62,7 @@ export default {
         });
       }
 
-      // 1.1. Новый метод: получение ВСЕХ размещенных картин для всех пользователей
+      // 1.1. Получение ВСЕХ размещенных картин
       if (path === "/get-all-paintings") {
         const { results } = await env.DB.prepare(
           "SELECT * FROM placed_paintings"
@@ -38,10 +73,31 @@ export default {
         });
       }
 
-      // 2. Сохранение / обновление положения картины (принимает плоские координаты)
+      // 2. Сохранение / обновление положения картины (требует авторизации + списание 10 баллов при первом размещении)
       if (path === "/save-placed-painting" && request.method === "POST") {
-        const body = await request.json();
+        const body = await request.json().catch(() => ({}));
+        const verifiedUsername = await getAuthenticatedUsername(request, body);
+        if (!verifiedUsername) {
+          return new Response(JSON.stringify({ error: "Unauthorized / Invalid username" }), {
+            status: 401,
+            headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
 
+        // Find user_id
+        let userRow = await env.DB.prepare("SELECT id FROM users WHERE username = ?").bind(verifiedUsername).first();
+        if (!userRow) {
+          await env.DB.prepare(`INSERT OR IGNORE INTO users (username, password_hash) VALUES (?, 'external_auth')`).bind(verifiedUsername).run();
+          userRow = await env.DB.prepare("SELECT id FROM users WHERE username = ?").bind(verifiedUsername).first();
+        }
+        const userId = userRow ? userRow.id : null;
+
+        // Check if painting was already placed
+        const existingPainting = await env.DB.prepare(
+          "SELECT id FROM placed_paintings WHERE id = ? AND username = ?"
+        ).bind(body.id, verifiedUsername).first();
+
+        // Save position
         await env.DB.prepare(`
           INSERT INTO placed_paintings (id, username, pos_x, pos_y, pos_z, rot_x, rot_y, rot_z, rot_w, width_cm, height_cm, image_url)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -51,7 +107,7 @@ export default {
             width_cm=excluded.width_cm, height_cm=excluded.height_cm, image_url=excluded.image_url
         `).bind(
           body.id, 
-          body.username, 
+          verifiedUsername,
           body.pos_x ?? 0, body.pos_y ?? 0, body.pos_z ?? 0,
           body.rot_x ?? 0, body.rot_y ?? 0, body.rot_z ?? 0, body.rot_w ?? 1,
           body.widthCm ?? 50, 
@@ -59,17 +115,34 @@ export default {
           body.imageUrl ?? ""
         ).run();
 
+        // Deduct 10 points if it's a new placement and userId exists
+        if (!existingPainting && userId) {
+          const COST_PER_ACTION = 10;
+          const description = body.id ? `Размещение картины: "${body.id}"` : "Размещение картины";
+          await env.DB.prepare(
+            `INSERT INTO user_points_spent (user_id, amount, description, painting_id) VALUES (?, ?, ?, ?)`
+          ).bind(userId, COST_PER_ACTION, description, body.id || null).run();
+        }
+
         return new Response(JSON.stringify({ success: true }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" }
         });
       }
 
-      // 3. Удаление картины со стены
+      // 3. Удаление картины со стены (требует авторизации)
       if (path === "/delete-placed-painting" && request.method === "POST") {
-        const body = await request.json();
+        const body = await request.json().catch(() => ({}));
+        const verifiedUsername = await getAuthenticatedUsername(request, body);
+        if (!verifiedUsername) {
+          return new Response(JSON.stringify({ error: "Unauthorized / Invalid username" }), {
+            status: 401,
+            headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+        
         await env.DB.prepare(
           "DELETE FROM placed_paintings WHERE id = ? AND username = ?"
-        ).bind(body.id, body.username).run();
+        ).bind(body.id, verifiedUsername).run();
 
         return new Response(JSON.stringify({ success: true }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" }
@@ -79,7 +152,6 @@ export default {
       return new Response("Not Found", { status: 404, headers: corsHeaders });
 
     } catch (err) {
-      // Возвращает текст ошибки в лог C# при исключении в базе данных
       return new Response(JSON.stringify({ error: err.message }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" }

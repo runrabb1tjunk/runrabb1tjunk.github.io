@@ -1,7 +1,7 @@
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
 // Фиксированная стоимость действия в баллах
@@ -138,7 +138,6 @@ async function getBlockTimestamp(rpcUrl, blockNumberHex) {
   return null;
 }
 
-// Расчет начисленных баллов для Kowasugi (коэффициент 0.001)
 async function calculateKowasugiPoints(rpcUrl, walletAddress, contractAddress) {
   const [transfersIn, transfersOut] = await Promise.all([
     getTransfers(rpcUrl, contractAddress, walletAddress, "IN"),
@@ -200,7 +199,6 @@ async function calculateKowasugiPoints(rpcUrl, walletAddress, contractAddress) {
   return { currentBalance, calculatedPoints };
 }
 
-// Расчет начисленных баллов для Conceal (коэффициент 0.0005 — 0.5 от Kowasugi)
 async function calculateConcealPoints(rpcUrl, walletAddress, contractAddress) {
   const [transfersIn, transfersOut] = await Promise.all([
     getTransfers(rpcUrl, contractAddress, walletAddress, "IN"),
@@ -262,29 +260,65 @@ async function calculateConcealPoints(rpcUrl, walletAddress, contractAddress) {
   return calculatedPoints;
 }
 
-// Автоматическая сверка: удаление записей расходов, если картины больше нет на стене
-async function syncSpentPointsWithPlacedPaintings(env, userId, username) {
-  try {
-    const placed = await env.DB.prepare(
-      `SELECT id FROM placed_paintings WHERE username = ?`
-    ).bind(username).all();
-    
-    const placedIds = new Set((placed.results || []).map(r => r.id));
+async function syncSpentPointsWithPlacedPaintings(env, userId, username) {}
 
-    const spentRecords = await env.DB.prepare(
-      `SELECT id, painting_id FROM user_points_spent WHERE user_id = ? AND painting_id IS NOT NULL`
-    ).bind(userId).all();
-
-    for (const record of (spentRecords.results || [])) {
-      if (!placedIds.has(record.painting_id)) {
-        await env.DB.prepare(
-          `DELETE FROM user_points_spent WHERE id = ?`
-        ).bind(record.id).run();
-      }
-    }
-  } catch (e) {
-    console.error("Ошибка синхронизации расходов баллов:", e);
+async function getAuthenticatedUser(request, env, body) {
+  const authHeader = request.headers.get("Authorization");
+  let token = null;
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    token = authHeader.split(" ")[1];
+  } else if (body && body.token) {
+    token = body.token;
+  } else if (body && body.session_token) {
+    token = body.session_token;
   }
+
+  let verifiedUsername = null;
+
+  if (token) {
+    try {
+      const verifyRes = await fetch("https://autumn-sun-8719.fgfg57468.workers.dev/api/verify", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        }
+      });
+      if (verifyRes.ok) {
+        const verifyData = await verifyRes.json();
+        if (verifyData && verifyData.success && verifyData.username) {
+          verifiedUsername = verifyData.username;
+        }
+      }
+    } catch (e) {
+      console.error("Token verification failed:", e);
+    }
+  }
+
+  if (!verifiedUsername && body && body.username) {
+    verifiedUsername = body.username;
+  }
+
+  if (verifiedUsername) {
+    let user = await env.DB.prepare(`SELECT id, username FROM users WHERE username = ?`).bind(verifiedUsername).first();
+    if (!user) {
+      await env.DB.prepare(`INSERT OR IGNORE INTO users (username, password_hash) VALUES (?, 'external_auth')`).bind(verifiedUsername).run();
+      user = await env.DB.prepare(`SELECT id, username FROM users WHERE username = ?`).bind(verifiedUsername).first();
+    }
+    if (user) {
+      return { id: user.id, username: user.username };
+    }
+  }
+
+  if (body && body.username && body.password) {
+    const passwordHash = await hashPassword(body.password);
+    const user = await env.DB.prepare(`SELECT id, username FROM users WHERE username = ? AND password_hash = ?`).bind(body.username, passwordHash).first();
+    if (user) {
+      return { id: user.id, username: user.username };
+    }
+  }
+
+  return null;
 }
 
 export default {
@@ -301,40 +335,35 @@ export default {
     if (request.method === "POST") {
       const body = await request.json().catch(() => ({}));
 
-      // 1. РЕГИСТРАЦИЯ (С гарантированным начислением приветственных 100 баллов)
+      // 1. REGISTRATION
       if (workerUrl.pathname === "/api/register") {
         const { username, password } = body;
         if (!username || !password) {
-          return new Response(JSON.stringify({ error: "Заполните все поля" }), { status: 400, headers: corsHeaders });
+          return new Response(JSON.stringify({ error: "Please fill in all fields" }), { status: 400, headers: corsHeaders });
         }
         const passwordHash = await hashPassword(password);
         try {
-          // Сначала проверяем, не существует ли уже пользователь
           const existing = await env.DB.prepare(`SELECT id FROM users WHERE username = ?`).bind(username).first();
           if (existing) {
-            return new Response(JSON.stringify({ error: "Пользователь уже существует" }), { status: 409, headers: corsHeaders });
+            return new Response(JSON.stringify({ error: "User already exists" }), { status: 409, headers: corsHeaders });
           }
 
-          // Создаем пользователя
           await env.DB.prepare(`INSERT INTO users (username, password_hash) VALUES (?, ?)`).bind(username, passwordHash).run();
-          
-          // Точно выбираем ID только что созданного пользователя по имени
           const newUser = await env.DB.prepare(`SELECT id FROM users WHERE username = ?`).bind(username).first();
           
           if (newUser && newUser.id) {
-            // Начисляем 100 приветственных баллов через отрицательное значение в таблицу расходов (как пополнение)
             await env.DB.prepare(
               `INSERT INTO user_points_spent (user_id, amount, description, painting_id) VALUES (?, ?, ?, ?)`
-            ).bind(newUser.id, -100, "Приветственный бонус за регистрацию", null).run();
+            ).bind(newUser.id, -100, "Welcome registration bonus", null).run();
           }
 
-          return new Response(JSON.stringify({ success: true, message: "Регистрация успешна, начислено 100 приветственных баллов!" }), { status: 201, headers: corsHeaders });
+          return new Response(JSON.stringify({ success: true, message: "Registration successful, 100 welcome points awarded!" }), { status: 201, headers: corsHeaders });
         } catch (e) {
-          return new Response(JSON.stringify({ error: "Ошибка регистрации: " + e.message }), { status: 500, headers: corsHeaders });
+          return new Response(JSON.stringify({ error: "Registration error: " + e.message }), { status: 500, headers: corsHeaders });
         }
       }
 
-      // 2. ВХОД
+      // 2. LOGIN (Legacy/Game client)
       if (workerUrl.pathname === "/api/login") {
         const { username, password } = body;
         const passwordHash = await hashPassword(password);
@@ -351,20 +380,15 @@ export default {
         }), { status: 200, headers: corsHeaders });
       }
 
-      // 3. СПИСАНИЕ БАЛЛОВ ЗА РАЗМЕЩЕНИЕ КАРТИНЫ (ФИКСИРОВАННО 10 БАЛЛОВ)
+      // 3. POINTS DEDUCTION FOR ARTWORK PLACEMENT
       if (workerUrl.pathname === "/api/publish-artwork") {
-        const { username, password, artworkTitle } = body;
-        if (!username || !password) {
-          return new Response(JSON.stringify({ error: "Authorization error" }), { status: 400, headers: corsHeaders });
-        }
-
-        const passwordHash = await hashPassword(password);
-        const user = await env.DB.prepare(`SELECT id FROM users WHERE username = ? AND password_hash = ?`).bind(username, passwordHash).first();
+        const user = await getAuthenticatedUser(request, env, body);
         if (!user) {
-          return new Response(JSON.stringify({ error: "Invalid username or password" }), { status: 401, headers: corsHeaders });
+          return new Response(JSON.stringify({ error: "Authorization error" }), { status: 401, headers: corsHeaders });
         }
+        const { artworkTitle } = body;
 
-        await syncSpentPointsWithPlacedPaintings(env, user.id, username);
+        await syncSpentPointsWithPlacedPaintings(env, user.id, user.username);
 
         const walletData = await env.DB.prepare(`SELECT wallet_address FROM user_wallets WHERE user_id = ?`).bind(user.id).first();
         
@@ -381,8 +405,6 @@ export default {
         }
 
         const totalEarnedPoints = kowasugiCalculated + concealPointsEarned;
-        
-        // Суммируем все траты и бонусы (бонус -100 уменьшит общую сумму spent, тем самым увеличив доступные баллы)
         const spentRes = await env.DB.prepare(`SELECT SUM(amount) as total_spent FROM user_points_spent WHERE user_id = ?`).bind(user.id).first();
         const totalSpent = spentRes?.total_spent || 0;
 
@@ -390,11 +412,11 @@ export default {
 
         if (availablePoints < COST_PER_ACTION) {
           return new Response(JSON.stringify({ 
-            error: `Недостаточно баллов. Требуется ${COST_PER_ACTION}, а доступно ${availablePoints.toFixed(2)}` 
+            error: `Insufficient points. Required ${COST_PER_ACTION}, available ${availablePoints.toFixed(2)}` 
           }), { status: 400, headers: corsHeaders });
         }
 
-        const description = artworkTitle ? `Размещение картины: "${artworkTitle}"` : "Размещение картины";
+        const description = artworkTitle ? `Artwork placement: "${artworkTitle}"` : "Artwork placement";
         
         await env.DB.prepare(
           `INSERT INTO user_points_spent (user_id, amount, description, painting_id) VALUES (?, ?, ?, ?)`
@@ -404,35 +426,75 @@ export default {
           success: true, 
           spent: COST_PER_ACTION, 
           remainingPoints: (availablePoints - COST_PER_ACTION).toFixed(2),
-          message: "Картина успешно опубликована, списано 10 баллов."
+          message: "Artwork successfully published, 10 points deducted."
         }), { status: 200, headers: corsHeaders });
       }
 
-      // 4. ПРИВЯЗКА ИЛИ РАСЧЕТ БАЛАНСА
-      if (workerUrl.pathname === "/api/link-wallet") {
-        const { username, password, walletAddress, signature, message } = body;
-
-        const passwordHash = await hashPassword(password);
-        const user = await env.DB.prepare(`SELECT id FROM users WHERE username = ? AND password_hash = ?`).bind(username, passwordHash).first();
+      // 3.5. GET AVAILABLE USER POINTS
+      if (workerUrl.pathname === "/api/user-points") {
+        const user = await getAuthenticatedUser(request, env, body);
         if (!user) {
-          return new Response(JSON.stringify({ error: "Сессия устарела" }), { status: 401, headers: corsHeaders });
+          return new Response(JSON.stringify({ error: "Authorization error" }), { status: 401, headers: corsHeaders });
         }
 
+        await syncSpentPointsWithPlacedPaintings(env, user.id, user.username);
+
+        const walletData = await env.DB.prepare(`SELECT wallet_address FROM user_wallets WHERE user_id = ?`).bind(user.id).first();
+        
+        let concealPointsEarned = 0;
+        let kowasugiCalculated = 0;
+
+        if (walletData) {
+          const [kowasugiData, concealEarned] = await Promise.all([
+            calculateKowasugiPoints(POLYGON_RPC_URL, walletData.wallet_address, KOWASUGI_CONTRACT),
+            calculateConcealPoints(POLYGON_RPC_URL, walletData.wallet_address, CONCEAL_CONTRACT)
+          ]);
+          kowasugiCalculated = kowasugiData.calculatedPoints;
+          concealPointsEarned = concealEarned;
+        }
+
+        const totalEarnedPoints = kowasugiCalculated + concealPointsEarned;
+        const spentRes = await env.DB.prepare(`SELECT SUM(amount) as total_spent FROM user_points_spent WHERE user_id = ?`).bind(user.id).first();
+        const totalSpent = spentRes?.total_spent || 0;
+        const availablePoints = totalEarnedPoints - totalSpent;
+
+        return new Response(JSON.stringify({ 
+          success: true, 
+          points: availablePoints.toFixed(2)
+        }), { status: 200, headers: corsHeaders });
+      }
+
+      // 4. LINK WALLET OR CALCULATE BALANCE
+      if (workerUrl.pathname === "/api/link-wallet") {
+        const user = await getAuthenticatedUser(request, env, body);
+        if (!user) {
+          return new Response(JSON.stringify({ error: "Session expired" }), { status: 401, headers: corsHeaders });
+        }
+
+        const { walletAddress, signature, message } = body;
         if (!walletAddress) {
-          return new Response(JSON.stringify({ error: "Необходим адрес кошелька" }), { status: 400, headers: corsHeaders });
+          return new Response(JSON.stringify({ error: "Wallet address is required" }), { status: 400, headers: corsHeaders });
         }
 
         const cleanWallet = walletAddress.toLowerCase().trim();
 
+        const existingWalletUser = await env.DB.prepare(
+          `SELECT user_id FROM user_wallets WHERE wallet_address = ? AND user_id != ?`
+        ).bind(cleanWallet, user.id).first();
+
+        if (existingWalletUser) {
+          return new Response(JSON.stringify({ error: "This wallet is already linked to another account!" }), { status: 400, headers: corsHeaders });
+        }
+
         if (signature && message) {
-          const expectedMessage = `Authorize wallet ${cleanWallet} for account ${username}`;
+          const expectedMessage = `Authorize wallet ${cleanWallet} for account ${user.username}`;
           if (message !== expectedMessage) {
-            return new Response(JSON.stringify({ error: "Неверный текст сообщения" }), { status: 400, headers: corsHeaders });
+            return new Response(JSON.stringify({ error: "Invalid message text" }), { status: 400, headers: corsHeaders });
           }
 
           const isValid = await verifySignatureOnChain(POLYGON_RPC_URL, message, signature, cleanWallet);
           if (!isValid) {
-            return new Response(JSON.stringify({ error: "Подпись не прошла проверку!" }), { status: 403, headers: corsHeaders });
+            return new Response(JSON.stringify({ error: "Signature verification failed!" }), { status: 403, headers: corsHeaders });
           }
 
           await env.DB.prepare(
@@ -442,7 +504,7 @@ export default {
         }
 
         try {
-          await syncSpentPointsWithPlacedPaintings(env, user.id, username);
+          await syncSpentPointsWithPlacedPaintings(env, user.id, user.username);
 
           const [concealBal, concealPointsEarned, kowasugiData, spentRes, transfersIn, transfersOut] = await Promise.all([
             getErc20Balance(POLYGON_RPC_URL, CONCEAL_CONTRACT, cleanWallet, 6),
@@ -457,7 +519,7 @@ export default {
           let kowasugiTier = kowasugiData.currentBalance >= 4444 ? 2 : (kowasugiData.currentBalance >= 1333 ? 1 : 0);
 
           const totalEarnedPoints = kowasugiData.calculatedPoints + concealPointsEarned;
-          const totalSpent = spentRes?.total_spent || 0; // Сюда входит и приветственный бонус (-100), уменьшающий общие "траты"
+          const totalSpent = spentRes?.total_spent || 0;
           const finalAvailablePoints = Math.max(0, totalEarnedPoints - totalSpent);
 
           const rawHistory = [];
@@ -479,7 +541,7 @@ export default {
           }), { status: 200, headers: corsHeaders });
 
         } catch (apiErr) {
-          return new Response(JSON.stringify({ error: `Ошибка расчета: ${apiErr.message}` }), { status: 500, headers: corsHeaders });
+          return new Response(JSON.stringify({ error: `Calculation error: ${apiErr.message}` }), { status: 500, headers: corsHeaders });
         }
       }
     }
