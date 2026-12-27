@@ -477,8 +477,8 @@ html {
   "use strict";
 
   var WORKER_URL = "https://throbbing-silence-679f.fgfg57468.workers.dev";
-var FACTORY_CONTRACT_ADDRESS = "0x10f44a41BE5CE208d47524Ff6FB77E21a9D8cA52";
-var RPC_URL = "https://polygon-mainnet.g.alchemy.com/v2/TMbYtqLMNx-j6CT-UU6mM";
+  var FACTORY_CONTRACT_ADDRESS = "0x236db242C45936BaF56A4fD47a93c452c9484368";
+  var RPC_URL = "https://polygon-mainnet.g.alchemy.com/v2/TMbYtqLMNx-j6CT-UU6mM";
 
   var FACTORY_ABI = [
     "function batchMintAndList(string[] calldata _names, string[] calldata _tokenURIs, uint256[] calldata _prices) external",
@@ -666,6 +666,17 @@ var RPC_URL = "https://polygon-mainnet.g.alchemy.com/v2/TMbYtqLMNx-j6CT-UU6mM";
           }
 
           if (!uniqueMap.has(lowerName)) {
+            var baseFileName =
+              pureFileName.substring(0, pureFileName.lastIndexOf(".")) ||
+              pureFileName;
+            var lowerMetaName = (baseFileName + "_metadata.json").toLowerCase();
+            var folderMetaPath = (
+              currentFolder +
+              "/" +
+              baseFileName +
+              "_metadata.json"
+            ).toLowerCase();
+
             var isMinted = false;
             var tokenData = null;
             var fullWorkerPath = (
@@ -678,6 +689,8 @@ var RPC_URL = "https://polygon-mainnet.g.alchemy.com/v2/TMbYtqLMNx-j6CT-UU6mM";
 
             mintedTokensMap.forEach(function (info, onChainUri) {
               if (
+                onChainUri.indexOf(folderMetaPath) !== -1 ||
+                onChainUri.indexOf(lowerMetaName) !== -1 ||
                 onChainUri.indexOf(lowerName) !== -1 ||
                 onChainUri.indexOf(fullWorkerPath) !== -1
               ) {
