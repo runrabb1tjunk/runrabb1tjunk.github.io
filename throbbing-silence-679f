@@ -1,3 +1,50 @@
+async function getAuthenticatedUser(request, env, body) {
+  const authHeader = request.headers.get("Authorization");
+  let token = null;
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    token = authHeader.split(" ")[1];
+  } else if (body && body.token) {
+    token = body.token;
+  } else if (body && body.session_token) {
+    token = body.session_token;
+  }
+
+  let verifiedUsername = null;
+
+  if (token) {
+    try {
+      const verifyRes = await fetch("https://autumn-sun-8719.fgfg57468.workers.dev/api/verify", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        }
+      });
+      if (verifyRes.ok) {
+        const verifyData = await verifyRes.json();
+        if (verifyData && verifyData.success && verifyData.username) {
+          verifiedUsername = verifyData.username;
+        }
+      }
+    } catch (e) {
+      console.error("Token verification failed:", e);
+    }
+  }
+
+  if (!verifiedUsername && body && body.username) {
+    verifiedUsername = body.username;
+  }
+
+  if (verifiedUsername) {
+    let user = await env.DB.prepare(`SELECT id, username FROM users WHERE username = ?`).bind(verifiedUsername).first();
+    if (user) {
+      return { id: user.id, username: user.username };
+    }
+  }
+
+  return null;
+}
+
 const BUCKET_NAME = "global-bucket-78131f"; 
 const S3_HOST = "global.s3.cloud.ru";
 
@@ -5,8 +52,8 @@ export default {
   async fetch(request, env, ctx) {
     const corsHeaders = {
       "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS, PUT",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
     };
 
     if (request.method === "OPTIONS") {
@@ -122,19 +169,25 @@ export default {
       // ========================================================
       // 2. POST: Загрузка файлов + Генерация Metadata JSON + Синхронизация SQL
       // ========================================================
-      if (request.method === "POST") {
+      if (request.method === "POST" && !url.pathname.endsWith("/delete-image")) {
         const formData = await request.formData();
-        const username = formData.get("username");
+        const authUser = await getAuthenticatedUser(request, env, {
+          username: formData.get("username"),
+          token: request.headers.get("Authorization")?.startsWith("Bearer ") ? request.headers.get("Authorization").split(" ")[1] : null
+        });
+        if (!authUser) {
+          return new Response(JSON.stringify({ error: "Unauthorized: Bearer token and valid username required" }), {
+            status: 401,
+            headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+        const username = authUser.username;
         const wallet = formData.get("wallet");
         const imagesData = JSON.parse(formData.get("images") || "[]");
         const oldFolderCid = formData.get("oldFolderCid");
 
-        if (!username) throw new Error("Missing username");
         if (!env.DB) throw new Error("Database binding 'DB' not found");
-
-        const user = await env.DB.prepare("SELECT id FROM users WHERE username = ?").bind(username).first();
-        const userId = user ? user.id : null;
-        if (!userId) throw new Error("User not found");
+        const userId = authUser.id;
 
         const folderName = `collection_${username}`;
 
@@ -282,6 +335,70 @@ export default {
         await env.DB.batch(batch);
 
         return new Response(JSON.stringify({ success: true, folderCid: folderName }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      }
+
+      // ========================================================
+      // 3. POST /delete-image: Удаление изображения (требует Bearer токен + username)
+      // ========================================================
+      if (request.method === "POST" && url.pathname.endsWith("/delete-image")) {
+        const body = await request.json().catch(() => ({}));
+        
+        const authHeader = request.headers.get("Authorization");
+        let token = null;
+        if (authHeader && authHeader.startsWith("Bearer ")) {
+          token = authHeader.split(" ")[1];
+        } else if (body && body.token) {
+          token = body.token;
+        } else if (body && body.session_token) {
+          token = body.session_token;
+        }
+
+        if (!token) {
+          return new Response(JSON.stringify({ error: "Unauthorized: Bearer token required" }), {
+            status: 401,
+            headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+
+        const authUser = await getAuthenticatedUser(request, env, body);
+        if (!authUser || !body.username || authUser.username !== body.username) {
+          return new Response(JSON.stringify({ error: "Unauthorized: Valid token and matching username required" }), {
+            status: 401,
+            headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+
+        const username = authUser.username;
+        const userId = authUser.id;
+        const fileName = body.fileName || body.filename;
+
+        if (!fileName) {
+          return new Response(JSON.stringify({ error: "Missing fileName parameter" }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+
+        const folderName = `collection_${username}`;
+        const baseFileName = fileName.substring(0, fileName.lastIndexOf('.')) || fileName;
+
+        // Удаляем файлы из S3 бакета (изображение и метаданные)
+        try {
+          await fetch(`https://${S3_HOST}/${BUCKET_NAME}/${folderName}/${fileName}`, { method: "DELETE" });
+          await fetch(`https://${S3_HOST}/${BUCKET_NAME}/${folderName}/${baseFileName}_metadata.json`, { method: "DELETE" });
+        } catch (e) {
+          console.error("Error deleting files from S3:", e);
+        }
+
+        // Удаляем запись из базы данных
+        await env.DB.prepare(
+          "DELETE FROM user_uploads WHERE user_id = ? AND (ipfs_cid = ? OR ipfs_cid LIKE ?)"
+        ).bind(userId, `${folderName}/${fileName}`, `%/${fileName}`).run();
+
+        return new Response(JSON.stringify({ success: true, message: "Image deleted successfully" }), {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" }
         });

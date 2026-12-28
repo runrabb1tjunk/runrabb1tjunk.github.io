@@ -505,10 +505,16 @@ html {
     options = options || {};
     var method = options.method || "GET";
     var body = options.body || null;
+    var headers = options.headers || {};
 
     return new Promise(function (resolve, reject) {
       var xhr = new XMLHttpRequest();
       xhr.open(method, url, true);
+      for (var key in headers) {
+        if (headers.hasOwnProperty(key)) {
+          xhr.setRequestHeader(key, headers[key]);
+        }
+      }
       xhr.onload = function () {
         resolve({
           ok: xhr.status >= 200 && xhr.status < 300,
@@ -984,11 +990,54 @@ html {
     if (!checkboxes.length) return;
     if (!confirm("Delete selected images?")) return;
 
+    var username = getCurrentUser();
+    var token = sessionStorage.getItem("session_token") || localStorage.getItem("session_token") || "";
+
+    if (!username) {
+      alert("Authorization missing.");
+      return;
+    }
+
+    var loader = document.getElementById("upload-loader");
+    if (loader) loader.innerText = "Deleting selected images from server...";
+
+    var itemsToDelete = [];
     checkboxes.forEach(function (cb) {
       var card = cb.closest(".nft-item-card");
-      if (card) card.remove();
+      if (card) {
+        itemsToDelete.push({
+          card: card,
+          fileName: card.dataset.filename
+        });
+      }
     });
 
+    for (var i = 0; i < itemsToDelete.length; i++) {
+      var item = itemsToDelete[i];
+      try {
+        var res = await workerRequest(WORKER_URL + "/delete-image", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { "Authorization": "Bearer " + token } : {})
+          },
+          body: JSON.stringify({
+            username: username,
+            token: token,
+            session_token: token,
+            fileName: item.fileName
+          })
+        });
+        if (!res.ok) {
+          console.warn("Failed to delete image from server:", item.fileName, res.text);
+        }
+      } catch (e) {
+        console.error("Error deleting image:", e);
+      }
+      item.card.remove();
+    }
+
+    if (loader) loader.innerText = "";
     window.toggleDeleteButton();
     await processAndUploadDirect();
   };
@@ -1103,7 +1152,7 @@ html {
     var username = getCurrentUser();
     var wallet = getLinkedWallet();
 
-    if (!wallet || !username) {
+    if (!username) {
       alert("Authorization missing.");
       return;
     }
