@@ -1518,10 +1518,6 @@ main { margin-top: 0px; }
   <span class="info-label">KWSG Tier:</span>
   <span class="info-value" id="ui-tier" style="color: #00ff66;">0</span>
 </div>
-<div class="info-item">
-  <span class="info-label">Accumulated Points:</span>
-  <span class="info-value" id="ui-points" style="color: #ffff00;">0.00</span>
-</div>
 
 <!-- 2. Conceal (Polygon) -->
 <div class="info-item">
@@ -1531,6 +1527,12 @@ main { margin-top: 0px; }
 <div class="info-item">
   <span class="info-label">Conceal Tier:</span>
   <span class="info-value" id="ui-conceal-tier" style="color: #00ff66;">0</span>
+</div>
+
+<!-- Total Points (all tokens) -->
+<div class="info-item">
+  <span class="info-label">Accumulated Points:</span>
+  <span class="info-value" id="ui-points" style="color: #ffff00;">0.00</span>
 </div>
 
 <button class="btn-submit" id="update-btn" onclick="updateData()"><span class="glitch-text">Update Balance & Points</span></button>
@@ -1709,6 +1711,7 @@ let isRegisterMode = false;
 let currentUser = null;
 let currentPass = null;
 let linkedWallet = null;
+let currentPoints = localStorage.getItem('app_currentPoints') || "0.00";
 
 // 100% ховер-глитч (оставляем ваши параметры без изменений)
 const glitchOptions = {
@@ -1923,7 +1926,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             } else {
                 sessionStorage.clear();
                 localStorage.removeItem('app_linkedWallet');
+                localStorage.removeItem('app_currentPoints');
                 sessionStorage.removeItem('app_linkedWallet');
+                currentPoints = "0.00";
                 updateAuthButtonText(false, null);
                 document.getElementById("cabinet-section").classList.add("hidden");
                 document.getElementById("auth-section").classList.remove("hidden");
@@ -1946,6 +1951,55 @@ document.addEventListener("DOMContentLoaded", async () => {
     window.addEventListener('load', () => refreshIdleGlitches(), { once: true });
 });
 
+function formatPointsValue(value) {
+    const num = parseFloat(value);
+    return Number.isFinite(num) ? num.toFixed(2) : "0.00";
+}
+
+function extractTotalPoints(data) {
+    if (data === null || data === undefined) return "0.00";
+    if (typeof data === "number" || typeof data === "string") {
+        return formatPointsValue(data);
+    }
+    if (data.points !== undefined && data.points !== null) {
+        return formatPointsValue(data.points);
+    }
+    if (data.totalEarned !== undefined && data.totalEarned !== null) {
+        const spent = parseFloat(data.totalSpent || 0) || 0;
+        return formatPointsValue(Math.max(0, parseFloat(data.totalEarned) - spent));
+    }
+    if (data.pointsBreakdown && typeof data.pointsBreakdown === "object") {
+        const total = Object.values(data.pointsBreakdown).reduce((sum, val) => {
+            const num = parseFloat(val);
+            return sum + (Number.isFinite(num) ? num : 0);
+        }, 0);
+        const spent = parseFloat(data.totalSpent || 0) || 0;
+        return formatPointsValue(Math.max(0, total - spent));
+    }
+    return "0.00";
+}
+
+function applyTotalPoints(data) {
+    const pts = extractTotalPoints(data);
+    currentPoints = pts;
+    localStorage.setItem('app_currentPoints', pts);
+    const ptsElem = document.getElementById("ui-points");
+    if (ptsElem) ptsElem.innerText = pts;
+    const headerPtsElem = document.getElementById("header-ui-points");
+    if (headerPtsElem) headerPtsElem.innerText = pts;
+    window.dispatchEvent(new CustomEvent("user_points_updated", {
+        detail: {
+            points: pts,
+            totalEarned: data && data.totalEarned !== undefined ? formatPointsValue(data.totalEarned) : null,
+            totalSpent: data && data.totalSpent !== undefined ? formatPointsValue(data.totalSpent) : null,
+            pointsBreakdown: data && data.pointsBreakdown ? data.pointsBreakdown : null
+        }
+    }));
+    if (currentUser) {
+        updateAuthButtonText(true, currentUser, pts);
+    }
+}
+
 async function fetchUserPointsBackground() {
     try {
         const token = sessionStorage.getItem('session_token');
@@ -1960,13 +2014,7 @@ async function fetchUserPointsBackground() {
         });
         const data = await res.json();
         if (res.ok && data.success) {
-            const pts = String(data.points || "0.00");
-            localStorage.setItem('app_currentPoints', pts);
-            const ptsElem = document.getElementById("ui-points");
-            if (ptsElem) ptsElem.innerText = pts;
-            window.dispatchEvent(new CustomEvent("user_points_updated", { detail: { points: pts } }));
-            const headerPtsElem = document.getElementById("header-ui-points");
-            if (headerPtsElem) headerPtsElem.innerText = parseFloat(pts || 0).toFixed(2);
+            applyTotalPoints(data);
         }
     } catch (err) {
         console.warn("Background points fetch failed:", err);
@@ -1996,12 +2044,13 @@ modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList
     }, true);
 });
 
-function updateAuthButtonText(isLoggedIn, username) {
+function updateAuthButtonText(isLoggedIn, username, points = currentPoints) {
     const iconElem = document.getElementById('desktopAuthIcon');
     const mobIcon = mobileBtn ? mobileBtn.querySelector('i') : null;
     
     if (isLoggedIn && username) {
-        setButtonGlitchText('desktopAuthText', username);
+        const ptsText = formatPointsValue(points);
+        setButtonGlitchText('desktopAuthText', `${username} | ${ptsText}`);
         if (iconElem) {
             iconElem.className = "bi bi-person-fill";
         }
@@ -2129,6 +2178,7 @@ async function handleAuthSubmit(event) {
             document.getElementById("ui-wallet").innerText = "Wallet not linked.";
             document.getElementById("web3-connect-group").classList.remove("hidden");
             document.getElementById("cabinet-status").innerText = "Connect a wallet to start earning rewards.";
+            fetchUserPointsBackground();
         }
         if (authCard) authCard.scrollTop = 0;
         if (modal) modal.scrollTop = 0;
@@ -2461,9 +2511,15 @@ async function handleLogout() {
     localStorage.removeItem('app_currentUser');
     localStorage.removeItem('app_currentPass');
     localStorage.removeItem('app_linkedWallet');
+    localStorage.removeItem('app_currentPoints');
     sessionStorage.removeItem('app_linkedWallet');
     currentUser = null;
     linkedWallet = null;
+    currentPoints = "0.00";
+    const headerPtsElem = document.getElementById("header-ui-points");
+    if (headerPtsElem) headerPtsElem.innerText = "0.00";
+    const uiPtsElem = document.getElementById("ui-points");
+    if (uiPtsElem) uiPtsElem.innerText = "0.00";
     clearArtistProfileForm();
     updateAuthButtonText(false, null);
     dispatchAuthEvent(false, null, null);
@@ -2479,10 +2535,7 @@ function renderHistory(data) {
     const balElem = document.getElementById("ui-balance");
     if (balElem) balElem.innerText = parseFloat(data.balance || 0).toFixed(2);
 
-    const ptsElem = document.getElementById("ui-points");
-    if (ptsElem) ptsElem.innerText = parseFloat(data.points || 0).toFixed(2);
-    const headerPtsElem = document.getElementById("header-ui-points");
-    if (headerPtsElem) headerPtsElem.innerText = parseFloat(data.points || 0).toFixed(2);
+    applyTotalPoints(data);
     
     const tierElem = document.getElementById("ui-tier");
     if (tierElem) tierElem.innerText = data.tier || 0;

@@ -120,25 +120,54 @@ async function getTransfers(rpcUrl, tokenAddress, walletAddress, direction) {
   return data.result?.transfers || [];
 }
 
-async function getBlockTimestamp(rpcUrl, blockNumberHex) {
-  const response = await fetch(rpcUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
+async function getBlockTimestamps(rpcUrl, blockHexList, cache = new Map()) {
+  const missing = Array.from(new Set(blockHexList)).filter(hex => hex && !cache.has(hex));
+  const CHUNK_SIZE = 20;
+
+  for (let i = 0; i < missing.length; i += CHUNK_SIZE) {
+    const chunk = missing.slice(i, i + CHUNK_SIZE);
+    const payload = chunk.map((blockHex, idx) => ({
       jsonrpc: "2.0",
-      id: 100,
+      id: idx + 1,
       method: "eth_getBlockByNumber",
-      params: [blockNumberHex, false]
-    })
-  });
-  const data = await response.json();
-  if (data.result && data.result.timestamp) {
-    return parseInt(data.result.timestamp, 16);
+      params: [blockHex, false]
+    }));
+
+    let succeeded = false;
+    for (let attempt = 0; attempt < 2 && !succeeded; attempt++) {
+      try {
+        const response = await fetch(rpcUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!response.ok) {
+          if (response.status === 429 && attempt === 0) {
+            await new Promise(r => setTimeout(r, 250));
+            continue;
+          }
+          break;
+        }
+        const results = await response.json();
+        const list = Array.isArray(results) ? results : [results];
+        list.forEach(item => {
+          if (item && item.id >= 1 && item.id <= chunk.length && item.result && item.result.timestamp) {
+            cache.set(chunk[item.id - 1], parseInt(item.result.timestamp, 16));
+          }
+        });
+        succeeded = true;
+      } catch (e) {
+        if (attempt === 0) {
+          await new Promise(r => setTimeout(r, 200));
+        }
+      }
+    }
   }
-  return null;
+
+  return cache;
 }
 
-async function calculateKowasugiPoints(rpcUrl, walletAddress, contractAddress) {
+async function calculateTokenPoints(rpcUrl, walletAddress, contractAddress, pointsPerTokenPerDay, timestampCache = new Map()) {
   const [transfersIn, transfersOut] = await Promise.all([
     getTransfers(rpcUrl, contractAddress, walletAddress, "IN"),
     getTransfers(rpcUrl, contractAddress, walletAddress, "OUT")
@@ -157,33 +186,28 @@ async function calculateKowasugiPoints(rpcUrl, walletAddress, contractAddress) {
     uniqueBlocks.add(tx.blockNum);
   });
 
-  rawHistory.sort((a, b) => a.block - b.block);
+  rawHistory.sort((a, b) => a.block - b.block || (a.type === b.type ? 0 : (a.type === "IN" ? -1 : 1)));
 
-  const blockTimestamps = {};
-  const blockList = Array.from(uniqueBlocks);
-  
-  await Promise.all(
-    blockList.map(async (blockHex) => {
-      try {
-        const ts = await getBlockTimestamp(rpcUrl, blockHex);
-        if (ts) blockTimestamps[blockHex] = ts;
-      } catch (e) {}
-    })
-  );
+  await getBlockTimestamps(rpcUrl, Array.from(uniqueBlocks), timestampCache);
 
   const SECONDS_IN_DAY = 86400;
-  const POINTS_PER_TOKEN_PER_DAY = 0.000417; 
-
   let currentBalance = 0;
   let calculatedPoints = 0;
-  let lastTimestamp = rawHistory.length > 0 ? blockTimestamps[rawHistory[0].blockHex] : null;
+  let lastTimestamp = null;
+
+  for (const tx of rawHistory) {
+    if (timestampCache.has(tx.blockHex)) {
+      lastTimestamp = lastTimestamp ?? timestampCache.get(tx.blockHex);
+      break;
+    }
+  }
 
   rawHistory.forEach(tx => {
-    const txTimestamp = blockTimestamps[tx.blockHex] || lastTimestamp;
+    const txTimestamp = timestampCache.get(tx.blockHex) || lastTimestamp;
 
     if (currentBalance > 0 && txTimestamp && lastTimestamp && txTimestamp > lastTimestamp) {
       const secondsHeld = txTimestamp - lastTimestamp;
-      calculatedPoints += currentBalance * POINTS_PER_TOKEN_PER_DAY * (secondsHeld / SECONDS_IN_DAY);
+      calculatedPoints += currentBalance * pointsPerTokenPerDay * (secondsHeld / SECONDS_IN_DAY);
     }
 
     if (txTimestamp) lastTimestamp = txTimestamp;
@@ -193,70 +217,20 @@ async function calculateKowasugiPoints(rpcUrl, walletAddress, contractAddress) {
 
   const nowInSeconds = Math.floor(Date.now() / 1000);
   if (currentBalance > 0 && lastTimestamp && nowInSeconds > lastTimestamp) {
-    calculatedPoints += currentBalance * POINTS_PER_TOKEN_PER_DAY * ((nowInSeconds - lastTimestamp) / SECONDS_IN_DAY);
+    calculatedPoints += currentBalance * pointsPerTokenPerDay * ((nowInSeconds - lastTimestamp) / SECONDS_IN_DAY);
   }
 
   return { currentBalance, calculatedPoints };
 }
 
-async function calculateConcealPoints(rpcUrl, walletAddress, contractAddress) {
-  const [transfersIn, transfersOut] = await Promise.all([
-    getTransfers(rpcUrl, contractAddress, walletAddress, "IN"),
-    getTransfers(rpcUrl, contractAddress, walletAddress, "OUT")
-  ]);
+async function calculateKowasugiPoints(rpcUrl, walletAddress, contractAddress, timestampCache = new Map()) {
+  const POINTS_PER_TOKEN_PER_DAY = 0.000417;
+  return calculateTokenPoints(rpcUrl, walletAddress, contractAddress, POINTS_PER_TOKEN_PER_DAY, timestampCache);
+}
 
-  const rawHistory = [];
-  const uniqueBlocks = new Set();
-
-  transfersIn.forEach(tx => {
-    rawHistory.push({ blockHex: tx.blockNum, block: parseInt(tx.blockNum, 16), type: "IN", amount: parseFloat(tx.value || 0) });
-    uniqueBlocks.add(tx.blockNum);
-  });
-
-  transfersOut.forEach(tx => {
-    rawHistory.push({ blockHex: tx.blockNum, block: parseInt(tx.blockNum, 16), type: "OUT", amount: parseFloat(tx.value || 0) });
-    uniqueBlocks.add(tx.blockNum);
-  });
-
-  rawHistory.sort((a, b) => a.block - b.block);
-
-  const blockTimestamps = {};
-  const blockList = Array.from(uniqueBlocks);
-  
-  await Promise.all(
-    blockList.map(async (blockHex) => {
-      try {
-        const ts = await getBlockTimestamp(rpcUrl, blockHex);
-        if (ts) blockTimestamps[blockHex] = ts;
-      } catch (e) {}
-    })
-  );
-
-  const SECONDS_IN_DAY = 86400;
-  const POINTS_PER_TOKEN_PER_DAY = 0.000417 * 2; 
-
-  let currentBalance = 0;
-  let calculatedPoints = 0;
-  let lastTimestamp = rawHistory.length > 0 ? blockTimestamps[rawHistory[0].blockHex] : null;
-
-  rawHistory.forEach(tx => {
-    const txTimestamp = blockTimestamps[tx.blockHex] || lastTimestamp;
-
-    if (currentBalance > 0 && txTimestamp && lastTimestamp && txTimestamp > lastTimestamp) {
-      const secondsHeld = txTimestamp - lastTimestamp;
-      calculatedPoints += currentBalance * POINTS_PER_TOKEN_PER_DAY * (secondsHeld / SECONDS_IN_DAY);
-    }
-
-    if (txTimestamp) lastTimestamp = txTimestamp;
-    if (tx.type === "IN") currentBalance += tx.amount;
-    else currentBalance -= tx.amount;
-  });
-
-  const nowInSeconds = Math.floor(Date.now() / 1000);
-  if (currentBalance > 0 && lastTimestamp && nowInSeconds > lastTimestamp) {
-    calculatedPoints += currentBalance * POINTS_PER_TOKEN_PER_DAY * ((nowInSeconds - lastTimestamp) / SECONDS_IN_DAY);
-  }
-
+async function calculateConcealPoints(rpcUrl, walletAddress, contractAddress, timestampCache = new Map()) {
+  const POINTS_PER_TOKEN_PER_DAY = 0.000417 * 2;
+  const { calculatedPoints } = await calculateTokenPoints(rpcUrl, walletAddress, contractAddress, POINTS_PER_TOKEN_PER_DAY, timestampCache);
   return calculatedPoints;
 }
 
@@ -396,9 +370,10 @@ export default {
         let kowasugiCalculated = 0;
 
         if (walletData) {
+          const timestampCache = new Map();
           const [kowasugiData, concealEarned] = await Promise.all([
-            calculateKowasugiPoints(POLYGON_RPC_URL, walletData.wallet_address, KOWASUGI_CONTRACT),
-            calculateConcealPoints(POLYGON_RPC_URL, walletData.wallet_address, CONCEAL_CONTRACT)
+            calculateKowasugiPoints(POLYGON_RPC_URL, walletData.wallet_address, KOWASUGI_CONTRACT, timestampCache),
+            calculateConcealPoints(POLYGON_RPC_URL, walletData.wallet_address, CONCEAL_CONTRACT, timestampCache)
           ]);
           kowasugiCalculated = kowasugiData.calculatedPoints;
           concealPointsEarned = concealEarned;
@@ -445,9 +420,10 @@ export default {
         let kowasugiCalculated = 0;
 
         if (walletData) {
+          const timestampCache = new Map();
           const [kowasugiData, concealEarned] = await Promise.all([
-            calculateKowasugiPoints(POLYGON_RPC_URL, walletData.wallet_address, KOWASUGI_CONTRACT),
-            calculateConcealPoints(POLYGON_RPC_URL, walletData.wallet_address, CONCEAL_CONTRACT)
+            calculateKowasugiPoints(POLYGON_RPC_URL, walletData.wallet_address, KOWASUGI_CONTRACT, timestampCache),
+            calculateConcealPoints(POLYGON_RPC_URL, walletData.wallet_address, CONCEAL_CONTRACT, timestampCache)
           ]);
           kowasugiCalculated = kowasugiData.calculatedPoints;
           concealPointsEarned = concealEarned;
@@ -456,11 +432,17 @@ export default {
         const totalEarnedPoints = kowasugiCalculated + concealPointsEarned;
         const spentRes = await env.DB.prepare(`SELECT SUM(amount) as total_spent FROM user_points_spent WHERE user_id = ?`).bind(user.id).first();
         const totalSpent = spentRes?.total_spent || 0;
-        const availablePoints = totalEarnedPoints - totalSpent;
+        const availablePoints = Math.max(0, totalEarnedPoints - totalSpent);
 
         return new Response(JSON.stringify({ 
           success: true, 
-          points: availablePoints.toFixed(2)
+          points: availablePoints.toFixed(2),
+          totalEarned: totalEarnedPoints.toFixed(2),
+          totalSpent: totalSpent.toFixed(2),
+          pointsBreakdown: {
+            kowasugi: kowasugiCalculated.toFixed(2),
+            conceal: concealPointsEarned.toFixed(2)
+          }
         }), { status: 200, headers: corsHeaders });
       }
 
@@ -506,13 +488,12 @@ export default {
         try {
           await syncSpentPointsWithPlacedPaintings(env, user.id, user.username);
 
-          const [concealBal, concealPointsEarned, kowasugiData, spentRes, transfersIn, transfersOut] = await Promise.all([
+          const timestampCache = new Map();
+          const [concealBal, concealPointsEarned, kowasugiData, spentRes] = await Promise.all([
             getErc20Balance(POLYGON_RPC_URL, CONCEAL_CONTRACT, cleanWallet, 6),
-            calculateConcealPoints(POLYGON_RPC_URL, cleanWallet, CONCEAL_CONTRACT),
-            calculateKowasugiPoints(POLYGON_RPC_URL, cleanWallet, KOWASUGI_CONTRACT),
-            env.DB.prepare(`SELECT SUM(amount) as total_spent FROM user_points_spent WHERE user_id = ?`).bind(user.id).first(),
-            getTransfers(POLYGON_RPC_URL, KOWASUGI_CONTRACT, cleanWallet, "IN"),
-            getTransfers(POLYGON_RPC_URL, KOWASUGI_CONTRACT, cleanWallet, "OUT")
+            calculateConcealPoints(POLYGON_RPC_URL, cleanWallet, CONCEAL_CONTRACT, timestampCache),
+            calculateKowasugiPoints(POLYGON_RPC_URL, cleanWallet, KOWASUGI_CONTRACT, timestampCache),
+            env.DB.prepare(`SELECT SUM(amount) as total_spent FROM user_points_spent WHERE user_id = ?`).bind(user.id).first()
           ]);
 
           let concealTier = concealBal >= 1000 ? 2 : (concealBal >= 100 ? 1 : 0);
@@ -522,11 +503,6 @@ export default {
           const totalSpent = spentRes?.total_spent || 0;
           const finalAvailablePoints = Math.max(0, totalEarnedPoints - totalSpent);
 
-          const rawHistory = [];
-          transfersIn.forEach(tx => rawHistory.push({ block: parseInt(tx.blockNum, 16), type: "IN", amount: parseFloat(tx.value || 0) }));
-          transfersOut.forEach(tx => rawHistory.push({ block: parseInt(tx.blockNum, 16), type: "OUT", amount: parseFloat(tx.value || 0) }));
-          rawHistory.sort((a, b) => a.block - b.block);
-
           return new Response(JSON.stringify({ 
             success: true, 
             walletAddress: cleanWallet, 
@@ -535,6 +511,10 @@ export default {
             points: finalAvailablePoints.toFixed(2),
             totalEarned: totalEarnedPoints.toFixed(2),
             totalSpent: totalSpent.toFixed(2),
+            pointsBreakdown: {
+              kowasugi: kowasugiData.calculatedPoints.toFixed(2),
+              conceal: concealPointsEarned.toFixed(2)
+            },
             polygonTokens: {
               conceal: { balance: concealBal.toFixed(2), tier: concealTier }
             }
