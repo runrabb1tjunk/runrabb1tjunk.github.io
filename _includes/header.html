@@ -1415,6 +1415,10 @@ main { margin-top: 0px; }
     <a class="page-link" href="https://dapp.quickswap.exchange/swap?type=best&from=ETH&to=0x137Ee749f0F8c2eD34cA00dE33BB59E3dafA494A&chainId=137" title="conceal" data-service="conceal" target="_blank" rel="noopener noreferrer">
       <i class="bi bi-shield-lock"></i> <span class="glitch-text">CONCEAL</span>
     </a>
+    <div class="page-link" style="cursor: default; padding: 0.5em 1em; border-top: 1px dashed rgba(255,255,255,0.2); margin-top: 0.2em; display: flex; align-items: center; justify-content: space-between;">
+      <span><i class="bi bi-star"></i> Points:</span>
+      <span id="header-ui-points" style="color: #ffff00; font-weight: bold;">0.00</span>
+    </div>
   </div>
 </div>
 
@@ -1961,6 +1965,8 @@ async function fetchUserPointsBackground() {
             const ptsElem = document.getElementById("ui-points");
             if (ptsElem) ptsElem.innerText = pts;
             window.dispatchEvent(new CustomEvent("user_points_updated", { detail: { points: pts } }));
+            const headerPtsElem = document.getElementById("header-ui-points");
+            if (headerPtsElem) headerPtsElem.innerText = parseFloat(pts || 0).toFixed(2);
         }
     } catch (err) {
         console.warn("Background points fetch failed:", err);
@@ -2475,6 +2481,8 @@ function renderHistory(data) {
 
     const ptsElem = document.getElementById("ui-points");
     if (ptsElem) ptsElem.innerText = parseFloat(data.points || 0).toFixed(2);
+    const headerPtsElem = document.getElementById("header-ui-points");
+    if (headerPtsElem) headerPtsElem.innerText = parseFloat(data.points || 0).toFixed(2);
     
     const tierElem = document.getElementById("ui-tier");
     if (tierElem) tierElem.innerText = data.tier || 0;

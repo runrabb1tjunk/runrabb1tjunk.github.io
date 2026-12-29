@@ -172,7 +172,7 @@ async function calculateKowasugiPoints(rpcUrl, walletAddress, contractAddress) {
   );
 
   const SECONDS_IN_DAY = 86400;
-  const POINTS_PER_TOKEN_PER_DAY = 0.001; 
+  const POINTS_PER_TOKEN_PER_DAY = 0.000417; 
 
   let currentBalance = 0;
   let calculatedPoints = 0;
@@ -233,7 +233,7 @@ async function calculateConcealPoints(rpcUrl, walletAddress, contractAddress) {
   );
 
   const SECONDS_IN_DAY = 86400;
-  const POINTS_PER_TOKEN_PER_DAY = 0.0005; 
+  const POINTS_PER_TOKEN_PER_DAY = 0.000417 * 2; 
 
   let currentBalance = 0;
   let calculatedPoints = 0;
