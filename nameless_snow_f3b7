@@ -224,12 +224,12 @@ async function calculateTokenPoints(rpcUrl, walletAddress, contractAddress, poin
 }
 
 async function calculateKowasugiPoints(rpcUrl, walletAddress, contractAddress, timestampCache = new Map()) {
-  const POINTS_PER_TOKEN_PER_DAY = 0.000417;
+  const POINTS_PER_TOKEN_PER_DAY = 0.05; // 50 очков в сутки за 1 000 KOWASUGI
   return calculateTokenPoints(rpcUrl, walletAddress, contractAddress, POINTS_PER_TOKEN_PER_DAY, timestampCache);
 }
 
 async function calculateConcealPoints(rpcUrl, walletAddress, contractAddress, timestampCache = new Map()) {
-  const POINTS_PER_TOKEN_PER_DAY = 0.000417 * 2;
+  const POINTS_PER_TOKEN_PER_DAY = 0.1; // 100 очков в сутки за 1 000 CONCEAL
   const { calculatedPoints } = await calculateTokenPoints(rpcUrl, walletAddress, contractAddress, POINTS_PER_TOKEN_PER_DAY, timestampCache);
   return calculatedPoints;
 }

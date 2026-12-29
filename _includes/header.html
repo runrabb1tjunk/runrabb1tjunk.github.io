@@ -1129,6 +1129,46 @@ align-items: center !important;
 justify-content: center !important;
 color: #ffffff !important;
 }
+.tokens-list-dropdown .tokens-points-row {
+display: inline-flex !important;
+align-items: center !important;
+justify-content: space-between !important;
+gap: 10px !important;
+width: 100% !important;
+padding: 6px 2px 2px 2px !important;
+margin: 0 !important;
+cursor: default !important;
+background: transparent !important;
+background-color: transparent !important;
+background-image: none !important;
+border: none !important;
+border-top: 1px dashed rgba(255, 77, 77, 0.35) !important;
+border-radius: 0 !important;
+box-shadow: none !important;
+font-family: "Amatic SC", sans-serif !important;
+font-size: 0.85em !important;
+font-weight: 400 !important;
+letter-spacing: 0.5px;
+text-transform: uppercase;
+text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.9);
+color: #ffffff !important;
+animation: none !important;
+}
+.tokens-list-dropdown .tokens-points-row span {
+font-size: inherit !important;
+display: inline-flex !important;
+align-items: center !important;
+gap: 10px !important;
+}
+.tokens-list-dropdown .tokens-points-row i {
+font-size: 20px !important;
+width: 22px !important;
+height: 22px !important;
+display: inline-flex !important;
+align-items: center !important;
+justify-content: center !important;
+color: #ffffff !important;
+}
 
 /* Authors dropdown panel: list of author names on left, social icons on right */
 .dropdown-content.authors-list-dropdown {
@@ -1415,7 +1455,7 @@ main { margin-top: 0px; }
     <a class="page-link" href="https://dapp.quickswap.exchange/swap?type=best&from=ETH&to=0x137Ee749f0F8c2eD34cA00dE33BB59E3dafA494A&chainId=137" title="conceal" data-service="conceal" target="_blank" rel="noopener noreferrer">
       <i class="bi bi-shield-lock"></i> <span class="glitch-text">CONCEAL</span>
     </a>
-    <div class="page-link" style="cursor: default; padding: 0.5em 1em; border-top: 1px dashed rgba(255,255,255,0.2); margin-top: 0.2em; display: flex; align-items: center; justify-content: space-between;">
+    <div class="page-link tokens-points-row" style="cursor: default; border-top: 1px dashed rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: space-between;">
       <span><i class="bi bi-star"></i> Points:</span>
       <span id="header-ui-points" style="color: #ffff00; font-weight: bold;">0.00</span>
     </div>
