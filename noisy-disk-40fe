@@ -43,9 +43,9 @@ export default {
           }
         }
 
-        if (body && body.username) {
-          return body.username;
-        }
+        // if (body && body.username) {
+        //   return body.username;
+        // }
 
         return null;
       }
